@@ -1,0 +1,388 @@
+openapi: 3.1.0
+info:
+  title: Pastelerías América – Public API
+  version: 1.3.0
+  description: >
+    Public JSON API consumed by the React frontend.
+    All endpoints are unauthenticated. Base path: `/api/v1`.
+
+servers:
+  - url: /api/v1
+    description: Current server
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Reusable components
+# ──────────────────────────────────────────────────────────────────────────────
+components:
+  schemas:
+
+    # ── Pagination meta ──────────────────────────────────────────────────────
+    PaginationMeta:
+      type: object
+      required: [total, page, per_page, last_page]
+      properties:
+        total:     { type: integer, example: 42 }
+        page:      { type: integer, example: 1 }
+        per_page:  { type: integer, example: 15 }
+        last_page: { type: integer, example: 3 }
+
+    # ── Product ──────────────────────────────────────────────────────────────
+    ProductImage:
+      type: object
+      required: [url, alt, sort_order, is_featured]
+      properties:
+        url:        { type: string, format: uri }
+        alt:        { type: [string, "null"] }
+        sort_order: { type: integer }
+        is_featured: { type: boolean }
+
+    FeaturedImage:
+      type: [object, "null"]
+      properties:
+        url: { type: string, format: uri }
+        alt: { type: [string, "null"] }
+
+    ProductCategory:
+      type: [object, "null"]
+      properties:
+        id:   { type: integer }
+        slug: { type: string }
+        name: { type: [string, "null"] }
+
+    ProductPrice:
+      type: [object, "null"]
+      properties:
+        amount:        { type: number, format: float, example: 350.00 }
+        currency_code: { type: string, example: MXN }
+        formatted:     { type: string, example: "$350.00 MXN" }
+
+    Product:
+      type: object
+      required: [id, slug, name, images]
+      properties:
+        id:             { type: integer }
+        slug:           { type: string }
+        sku:            { type: [string, "null"] }
+        name:           { type: [string, "null"] }
+        description:    { type: [string, "null"] }
+        ingredients:    { type: [string, "null"] }
+        image_path:     { type: [string, "null"], deprecated: true, description: "Legacy field. Prefer featured_image." }
+        featured_image:
+          $ref: '#/components/schemas/FeaturedImage'
+        images:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductImage'
+        category:
+          $ref: '#/components/schemas/ProductCategory'
+        price:
+          $ref: '#/components/schemas/ProductPrice'
+        published_at:   { type: [string, "null"], format: date-time }
+
+    # ── Category ─────────────────────────────────────────────────────────────
+    Category:
+      type: object
+      required: [id, slug]
+      properties:
+        id:          { type: integer }
+        slug:        { type: string }
+        name:        { type: [string, "null"] }
+        description: { type: [string, "null"] }
+        sort_order:  { type: integer }
+
+    # ── Promotion ────────────────────────────────────────────────────────────
+    PromotionMedia:
+      type: [object, "null"]
+      properties:
+        url:      { type: string, format: uri }
+        alt_text: { type: [string, "null"] }
+        mime_type: { type: [string, "null"], example: "image/jpeg" }
+
+    Promotion:
+      type: object
+      required: [slug, kind, priority]
+      properties:
+        slug:         { type: string }
+        kind:         { type: string, enum: [banner, card, carousel] }
+        priority:     { type: integer }
+        title:        { type: [string, "null"] }
+        subtitle:     { type: [string, "null"] }
+        description:  { type: [string, "null"] }
+        button_label: { type: [string, "null"] }
+        cta_url:      { type: [string, "null"] }
+        start_at:     { type: [string, "null"], format: date-time }
+        end_at:       { type: [string, "null"], format: date-time }
+        published_at: { type: [string, "null"], format: date-time }
+        media:
+          $ref: '#/components/schemas/PromotionMedia'
+        products:
+          type: array
+          items:
+            type: object
+            properties:
+              id:   { type: integer }
+              slug: { type: string }
+              name: { type: [string, "null"] }
+
+    # ── Location ─────────────────────────────────────────────────────────────
+    Location:
+      type: object
+      required: [id, slug, address, phones, is_primary, sort_order]
+      properties:
+        id:           { type: integer }
+        slug:         { type: string }
+        name:         { type: [string, "null"] }
+        description:  { type: [string, "null"] }
+        hours_text:   { type: [string, "null"] }
+        address:      { type: string }
+        city:         { type: [string, "null"] }
+        state:        { type: [string, "null"] }
+        country_code: { type: string, example: MX }
+        latitude:     { type: [number, "null"], format: float }
+        longitude:    { type: [number, "null"], format: float }
+        maps_url:     { type: [string, "null"], format: uri }
+        whatsapp_url: { type: [string, "null"], format: uri }
+        phone:        { type: [string, "null"] }
+        phones:       { type: array, items: { type: string } }
+        email:        { type: [string, "null"], format: email }
+        is_primary:   { type: boolean }
+        sort_order:   { type: integer }
+
+    # ── Site settings ─────────────────────────────────────────────────────────
+    SocialLinks:
+      type: object
+      required: [facebook, instagram, tiktok, youtube, x]
+      properties:
+        facebook:  { type: [string, "null"], format: uri }
+        instagram: { type: [string, "null"], format: uri }
+        tiktok:    { type: [string, "null"], format: uri }
+        youtube:   { type: [string, "null"], format: uri }
+        x:         { type: [string, "null"], format: uri }
+
+    VisibilityFlags:
+      type: object
+      description: Controls which contact channels are visible on the frontend.
+      required: [phone, email, whatsapp, facebook, instagram, tiktok, youtube, x]
+      properties:
+        phone:     { type: boolean, default: true }
+        email:     { type: boolean, default: true }
+        whatsapp:  { type: boolean, default: true }
+        facebook:  { type: boolean, default: true }
+        instagram: { type: boolean, default: true }
+        tiktok:    { type: boolean, default: true }
+        youtube:   { type: boolean, default: true }
+        x:         { type: boolean, default: true }
+
+    SiteSettings:
+      type: object
+      required: [phone, email, whatsapp, social, visibility_flags]
+      properties:
+        phone:            { type: [string, "null"], example: "+525551234567" }
+        email:            { type: [string, "null"], format: email }
+        whatsapp:         { type: [string, "null"], example: "+525551234567" }
+        social:           { $ref: '#/components/schemas/SocialLinks' }
+        visibility_flags: { $ref: '#/components/schemas/VisibilityFlags' }
+
+    # ── Gallery ──────────────────────────────────────────────────────────────
+    GalleryItem:
+      type: object
+      required: [id, full_url, thumb_url, alt, caption, sort_order, mime_type]
+      properties:
+        id:         { type: integer }
+        full_url:   { type: [string, "null"], format: uri }
+        thumb_url:  { type: "null", description: "Reserved for future CDN thumbnail support." }
+        alt:        { type: [string, "null"] }
+        caption:    { type: [string, "null"] }
+        sort_order: { type: integer }
+        mime_type:  { type: [string, "null"], example: "image/jpeg" }
+
+    Gallery:
+      type: object
+      required: [id, slug, items]
+      properties:
+        id:           { type: integer }
+        slug:         { type: string }
+        name:         { type: [string, "null"] }
+        description:  { type: [string, "null"] }
+        sort_order:   { type: integer }
+        published_at: { type: [string, "null"], format: date-time }
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/GalleryItem'
+
+    # ── Common error ─────────────────────────────────────────────────────────
+    Error404:
+      type: object
+      properties:
+        message: { type: string, example: "Recurso no encontrado." }
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Paths
+# ──────────────────────────────────────────────────────────────────────────────
+paths:
+
+  # ── Products ────────────────────────────────────────────────────────────────
+  /products:
+    get:
+      summary: List published products (paginated)
+      tags: [Products]
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+        - name: category
+          in: query
+          description: Filter by category slug
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Product' }
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+
+  /products/{slug}:
+    get:
+      summary: Get a single published product by slug
+      tags: [Products]
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Product' }
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error404' }
+
+  # ── Categories ──────────────────────────────────────────────────────────────
+  /categories:
+    get:
+      summary: List published categories
+      tags: [Categories]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Category' }
+
+  # ── Promotions ──────────────────────────────────────────────────────────────
+  /promotions:
+    get:
+      summary: List active published promotions
+      description: >
+        Returns published promotions whose active window includes now.
+        Promotions with no `start_at`/`end_at` are always included.
+        Ordered by `priority DESC`.
+      tags: [Promotions]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Promotion' }
+
+  # ── Locations ───────────────────────────────────────────────────────────────
+  /locations:
+    get:
+      summary: List published branch locations
+      tags: [Locations]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Location' }
+
+  # ── Site settings ────────────────────────────────────────────────────────────
+  /site-settings:
+    get:
+      summary: Get public site settings
+      description: >
+        Returns a stable structure regardless of which settings are configured.
+        Missing values are `null`; boolean flags default to `true`.
+      tags: [Site Settings]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/SiteSettings' }
+
+  # ── Galleries ────────────────────────────────────────────────────────────────
+  /galleries:
+    get:
+      summary: List published galleries with their items
+      tags: [Galleries]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Gallery' }
+
+  /galleries/{slug}:
+    get:
+      summary: Get a single published gallery by slug
+      tags: [Galleries]
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Gallery' }
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error404' }

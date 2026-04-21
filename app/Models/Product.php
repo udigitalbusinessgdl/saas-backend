@@ -1,0 +1,99 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\ContentStatus;
+use Database\Factories\ProductFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\MorphToMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+class Product extends Model
+{
+    /** @use HasFactory<ProductFactory> */
+    use HasFactory, SoftDeletes;
+
+    protected $fillable = [
+        'product_category_id',
+        'slug',
+        'sku',
+        'price',
+        'status',
+        'sort_order',
+        'published_at',
+        'image_path',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'status'       => ContentStatus::class,
+            'published_at' => 'datetime',
+            'price'        => 'decimal:2',
+            'sort_order'   => 'integer',
+        ];
+    }
+
+    // ─── Relationships ────────────────────────────────────────────────────────
+
+    public function translations(): HasMany
+    {
+        return $this->hasMany(ProductTranslation::class);
+    }
+
+    public function esTranslation(): HasOne
+    {
+        return $this->hasOne(ProductTranslation::class)
+                    ->where('lang_code', 'es');
+    }
+
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(ProductCategory::class, 'product_category_id');
+    }
+
+    public function prices(): HasMany
+    {
+        return $this->hasMany(ProductPrice::class);
+    }
+
+    /**
+     * Precio actualmente vigente (is_current = true, el más reciente si hubiera duplicados).
+     */
+    public function currentPrice(): HasOne
+    {
+        return $this->hasOne(ProductPrice::class)
+                    ->where('is_current', true)
+                    ->latestOfMany();
+    }
+
+    public function media(): MorphToMany
+    {
+        return $this->morphToMany(MediaAsset::class, 'mediable')
+                    ->withPivot('collection', 'sort_order')
+                    ->withTimestamps()
+                    ->orderBy('mediables.sort_order');
+    }
+
+    /** Imágenes de galería del producto, ordenadas por sort_order ASC, id ASC. */
+    public function galleryImages(): MorphToMany
+    {
+        return $this->morphToMany(MediaAsset::class, 'mediable')
+                    ->withPivot('collection', 'sort_order')
+                    ->withTimestamps()
+                    ->where('mediables.collection', 'gallery')
+                    ->orderBy('mediables.sort_order')
+                    ->orderBy('media_assets.id');
+    }
+
+    // ─── Helpers ──────────────────────────────────────────────────────────────
+
+    public function isDraft(): bool      { return $this->status === ContentStatus::Draft; }
+    public function isPublished(): bool  { return $this->status === ContentStatus::Published; }
+    public function isArchived(): bool   { return $this->status === ContentStatus::Archived; }
+}
