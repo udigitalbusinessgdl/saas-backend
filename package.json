@@ -4,7 +4,11 @@
     "type": "module",
     "scripts": {
         "build": "vite build",
-        "dev": "vite"
+        "dev": "vite",
+        "serve": "php -S 127.0.0.1:8000 -t public",
+        "serve:clean": "powershell -NoProfile -Command \"$p=Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue; if($p){$p | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }}; php -S 127.0.0.1:8000 -t public\"",
+        "dev:clean": "powershell -NoProfile -Command \"$p=Get-NetTCPConnection -LocalPort 5173 -State Listen -ErrorAction SilentlyContinue; if($p){$p | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }}; npm run dev\"",
+        "dev:full": "npx concurrently -k -n backend,vite \"npm run serve:clean\" \"npm run dev:clean\""
     },
     "devDependencies": {
         "@tailwindcss/vite": "^4.0.0",
