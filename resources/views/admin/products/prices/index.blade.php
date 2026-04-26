@@ -155,51 +155,42 @@
 
     {{-- ── Historial ───────────────────────────────────────────────────────── --}}
     @if($history->count() > 0)
-        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-            <div class="px-5 py-4 border-b border-slate-100">
+        <div class="data-table-wrap">
+            <div class="px-4 py-3 border-b border-slate-100">
                 <h2 class="text-sm font-semibold text-slate-700">
                     Historial de precios
                     <span class="ml-1 text-slate-400 font-normal">({{ $history->count() }})</span>
                 </h2>
             </div>
 
-            <table class="min-w-full divide-y divide-slate-100">
-                <thead class="bg-slate-50">
+            <table class="data-table">
+                <thead>
                     <tr>
-                        <th class="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Precio</th>
-                        <th class="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Moneda</th>
-                        <th class="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Motivo</th>
-                        <th class="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Establecido</th>
-                        <th class="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Por</th>
-                        <th class="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Estado</th>
+                        <th class="data-table-th">Precio</th>
+                        <th class="data-table-th">Moneda</th>
+                        <th class="data-table-th">Motivo</th>
+                        <th class="data-table-th">Establecido</th>
+                        <th class="data-table-th">Por</th>
+                        <th class="data-table-th">Estado</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-50">
+                <tbody>
                     @foreach($history as $entry)
-                        <tr class="{{ $entry->is_current ? 'bg-indigo-50/40' : 'hover:bg-slate-50/50' }} transition-colors">
-                            <td class="px-5 py-3.5">
-                                <span class="text-sm font-semibold {{ $entry->is_current ? 'text-indigo-700' : 'text-slate-700' }}">
+                        <tr class="{{ $entry->is_current ? 'bg-violet-50/40' : '' }}">
+                            <td class="data-table-td">
+                                <span class="font-semibold {{ $entry->is_current ? 'text-violet-700' : 'text-slate-700' }}">
                                     ${{ number_format((float) $entry->price_amount, 2) }}
                                 </span>
                             </td>
-                            <td class="px-5 py-3.5 text-sm text-slate-500">
-                                {{ $entry->currency_code }}
-                            </td>
-                            <td class="px-5 py-3.5 text-sm text-slate-500 italic">
-                                {{ $entry->notes ?? '—' }}
-                            </td>
-                            <td class="px-5 py-3.5 text-sm text-slate-500" title="{{ $entry->created_at->format('d/m/Y H:i:s') }}">
+                            <td class="data-table-td text-slate-500">{{ $entry->currency_code }}</td>
+                            <td class="data-table-td text-slate-500 italic">{{ $entry->notes ?? '—' }}</td>
+                            <td class="data-table-td text-slate-500 text-xs" title="{{ $entry->created_at->format('d/m/Y H:i:s') }}">
                                 {{ $entry->created_at->format('d/m/Y H:i') }}
                             </td>
-                            <td class="px-5 py-3.5 text-sm text-slate-500">
-                                {{ $entry->createdByUser?->name ?? '—' }}
-                            </td>
-                            <td class="px-5 py-3.5">
+                            <td class="data-table-td text-slate-500">{{ $entry->createdByUser?->name ?? '—' }}</td>
+                            <td class="data-table-td">
                                 @if($entry->is_current)
-                                    <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs
-                                                 font-medium bg-indigo-100 text-indigo-700 ring-1 ring-indigo-200">
-                                        Actual
-                                    </span>
+                                    <span class="chip chip--info">Actual</span>
                                 @else
                                     <span class="text-xs text-slate-400">Historial</span>
                                 @endif
