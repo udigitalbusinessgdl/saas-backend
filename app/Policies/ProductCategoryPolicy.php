@@ -4,23 +4,22 @@ namespace App\Policies;
 
 use App\Models\ProductCategory;
 use App\Models\User;
+use App\Policies\Concerns\AuthorizesViaTenantUser;
 
 class ProductCategoryPolicy
 {
-    // Todos los autenticados pueden ver.
+    use AuthorizesViaTenantUser;
+
     public function viewAny(User $user): bool { return true; }
     public function view(User $user, ProductCategory $category): bool { return true; }
 
-    // Editor, Admin, Owner pueden crear y editar.
-    public function create(User $user): bool { return $user->canCreate(); }
-    public function update(User $user, ProductCategory $category): bool { return $user->canEdit(); }
+    public function create(User $user): bool { return $this->tenantUserCan($user, 'canCreate'); }
+    public function update(User $user, ProductCategory $category): bool { return $this->tenantUserCan($user, 'canEdit'); }
 
-    // Solo Admin y Owner pueden eliminar/restaurar.
-    public function delete(User $user, ProductCategory $category): bool { return $user->canDelete(); }
-    public function restore(User $user, ProductCategory $category): bool { return $user->canDelete(); }
-    public function forceDelete(User $user, ProductCategory $category): bool { return $user->canDelete(); }
+    public function delete(User $user, ProductCategory $category): bool      { return $this->tenantUserCan($user, 'canDelete'); }
+    public function restore(User $user, ProductCategory $category): bool     { return $this->tenantUserCan($user, 'canDelete'); }
+    public function forceDelete(User $user, ProductCategory $category): bool { return $this->tenantUserCan($user, 'canDelete'); }
 
-    // Solo Admin y Owner pueden publicar/archivar.
-    public function publish(User $user, ProductCategory $category): bool { return $user->canPublish(); }
-    public function archive(User $user, ProductCategory $category): bool { return $user->canPublish(); }
+    public function publish(User $user, ProductCategory $category): bool { return $this->tenantUserCan($user, 'canPublish'); }
+    public function archive(User $user, ProductCategory $category): bool { return $this->tenantUserCan($user, 'canPublish'); }
 }

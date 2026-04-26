@@ -12,19 +12,55 @@
 <div class="space-y-6">
 
     {{-- ── Cabecera ─────────────────────────────────────────────────────────── --}}
-    <div class="flex items-center justify-between">
-        <h1 class="text-xl font-semibold text-slate-900">Librería de media</h1>
+    <div class="flex items-start justify-between gap-4">
+        <div>
+            <h1 class="page-title">Librería de media</h1>
+            <p class="page-subtitle">
+                <span class="font-mono font-medium {{ $usage['reached'] ? 'text-red-600' : 'text-slate-700' }}">
+                    {{ $usage['count'] }} / {{ $usage['cap'] }}
+                </span>
+                archivos usados
+                @if($usage['reached'])
+                    <span class="text-red-600 font-medium ml-1">— límite alcanzado</span>
+                @elseif($usage['remaining'] <= 10)
+                    <span class="text-amber-600 ml-1">— quedan {{ $usage['remaining'] }} slots</span>
+                @endif
+            </p>
+        </div>
         @can('create', \App\Models\MediaAsset::class)
-            <a href="{{ route('admin.media.create') }}"
-               class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5
-                      text-sm font-medium text-white shadow-sm hover:bg-indigo-700 transition-colors">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
-                </svg>
-                Subir archivo
-            </a>
+            @if($usage['reached'])
+                <span class="inline-flex items-center gap-2 rounded-lg bg-slate-200 px-4 py-2.5
+                             text-sm font-medium text-slate-500 cursor-not-allowed"
+                      title="Elimina algún archivo para liberar espacio">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"/>
+                    </svg>
+                    Librería llena
+                </span>
+            @else
+                <a href="{{ route('admin.media.create') }}" class="btn-tenant">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                    </svg>
+                    Subir archivo
+                </a>
+            @endif
         @endcan
     </div>
+
+    {{-- Banner de cap alcanzado --}}
+    @if($usage['reached'])
+        <div class="bg-red-50 border border-red-200 text-red-900 text-sm px-4 py-3 rounded-lg flex items-start gap-3">
+            <svg class="w-5 h-5 text-red-600 shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
+                <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/>
+            </svg>
+            <div>
+                <strong>Tu librería llegó al máximo de {{ $usage['cap'] }} archivos.</strong>
+                Para subir más, primero elimina algún archivo desde el listado de abajo.
+                Los archivos eliminados (soft-deleted) no cuentan para el límite, pero ocupan storage hasta que los borres permanentemente.
+            </div>
+        </div>
+    @endif
 
     {{-- ── Grid de assets ───────────────────────────────────────────────────── --}}
     @if($assets->isEmpty())
@@ -49,10 +85,7 @@
                     {{-- Badge de eliminado --}}
                     @if($asset->trashed())
                         <div class="absolute top-2 left-2 z-10">
-                            <span class="inline-flex items-center rounded-md bg-red-100 px-1.5 py-0.5
-                                         text-xs font-medium text-red-700">
-                                Eliminado
-                            </span>
+                            <span class="chip chip--deleted">Eliminado</span>
                         </div>
                     @endif
 

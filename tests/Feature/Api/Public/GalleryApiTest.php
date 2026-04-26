@@ -16,7 +16,7 @@ class GalleryApiTest extends TestCase
 
     private function admin(): User
     {
-        return User::factory()->admin()->create();
+        return $this->tenantUser('admin');
     }
 
     private function makeGallery(array $overrides = []): Gallery
@@ -53,13 +53,12 @@ class GalleryApiTest extends TestCase
         ]);
     }
 
-    // ─── Visibilidad por estado ───────────────────────────────────────────────
-
     public function test_api_returns_published_galleries(): void
     {
         $this->makeGallery();
 
-        $this->getJson(route('api.v1.galleries.index'))
+        $this->withTenantHeader()
+             ->getJson(route('api.v1.galleries.index'))
              ->assertOk()
              ->assertJsonCount(1, 'data');
     }
@@ -68,7 +67,8 @@ class GalleryApiTest extends TestCase
     {
         $this->makeGallery(['status' => ContentStatus::Draft]);
 
-        $this->getJson(route('api.v1.galleries.index'))
+        $this->withTenantHeader()
+             ->getJson(route('api.v1.galleries.index'))
              ->assertOk()
              ->assertJsonCount(0, 'data');
     }
@@ -77,7 +77,8 @@ class GalleryApiTest extends TestCase
     {
         $this->makeGallery(['status' => ContentStatus::Archived]);
 
-        $this->getJson(route('api.v1.galleries.index'))
+        $this->withTenantHeader()
+             ->getJson(route('api.v1.galleries.index'))
              ->assertOk()
              ->assertJsonCount(0, 'data');
     }
@@ -87,18 +88,19 @@ class GalleryApiTest extends TestCase
         $gallery = $this->makeGallery();
         $gallery->delete();
 
-        $this->getJson(route('api.v1.galleries.index'))
+        $this->withTenantHeader()
+             ->getJson(route('api.v1.galleries.index'))
              ->assertOk()
              ->assertJsonCount(0, 'data');
     }
-
-    // ─── Galería vacía vs con items ───────────────────────────────────────────
 
     public function test_gallery_without_items_returns_empty_items_array(): void
     {
         $gallery = $this->makeGallery(['slug' => 'empty-gallery']);
 
-        $response = $this->getJson(route('api.v1.galleries.index'))->assertOk();
+        $response = $this->withTenantHeader()
+            ->getJson(route('api.v1.galleries.index'))
+            ->assertOk();
 
         $data = collect($response->json('data'))->firstWhere('slug', 'empty-gallery');
         $this->assertNotNull($data);
@@ -111,7 +113,9 @@ class GalleryApiTest extends TestCase
         $gallery = $this->makeGallery(['slug' => 'gallery-with-items']);
         $this->addItem($gallery, 'Pie de foto', 0);
 
-        $response = $this->getJson(route('api.v1.galleries.index'))->assertOk();
+        $response = $this->withTenantHeader()
+            ->getJson(route('api.v1.galleries.index'))
+            ->assertOk();
 
         $data = collect($response->json('data'))->firstWhere('slug', 'gallery-with-items');
         $this->assertNotNull($data);
@@ -141,7 +145,9 @@ class GalleryApiTest extends TestCase
         GalleryItem::create(['gallery_id' => $gallery->id, 'media_asset_id' => $asset2->id, 'sort_order' => 0]);
         GalleryItem::create(['gallery_id' => $gallery->id, 'media_asset_id' => $asset3->id, 'sort_order' => 1]);
 
-        $response = $this->getJson(route('api.v1.galleries.index'))->assertOk();
+        $response = $this->withTenantHeader()
+            ->getJson(route('api.v1.galleries.index'))
+            ->assertOk();
 
         $found = collect($response->json('data'))->firstWhere('slug', 'gallery-sorted');
         $items = $found['items'];
@@ -150,13 +156,12 @@ class GalleryApiTest extends TestCase
         $this->assertEquals(2, $items[2]['sort_order']);
     }
 
-    // ─── Endpoint show ────────────────────────────────────────────────────────
-
     public function test_show_returns_single_gallery_by_slug(): void
     {
         $gallery = $this->makeGallery(['slug' => 'mi-galeria', 'name' => 'Mi Galería']);
 
-        $this->getJson(route('api.v1.galleries.show', 'mi-galeria'))
+        $this->withTenantHeader()
+             ->getJson(route('api.v1.galleries.show', 'mi-galeria'))
              ->assertOk()
              ->assertJsonPath('data.slug', 'mi-galeria')
              ->assertJsonPath('data.name', 'Mi Galería');
@@ -164,7 +169,10 @@ class GalleryApiTest extends TestCase
 
     public function test_show_returns_404_for_unknown_slug(): void
     {
-        $this->getJson(route('api.v1.galleries.show', 'no-existe'))
+        $this->setupTenant();
+
+        $this->withTenantHeader()
+             ->getJson(route('api.v1.galleries.show', 'no-existe'))
              ->assertNotFound();
     }
 
@@ -172,7 +180,8 @@ class GalleryApiTest extends TestCase
     {
         $this->makeGallery(['slug' => 'draft-show', 'status' => ContentStatus::Draft]);
 
-        $this->getJson(route('api.v1.galleries.show', 'draft-show'))
+        $this->withTenantHeader()
+             ->getJson(route('api.v1.galleries.show', 'draft-show'))
              ->assertNotFound();
     }
 
@@ -181,28 +190,23 @@ class GalleryApiTest extends TestCase
         $gallery = $this->makeGallery(['slug' => 'deleted-show']);
         $gallery->delete();
 
-        $this->getJson(route('api.v1.galleries.show', 'deleted-show'))
+        $this->withTenantHeader()
+             ->getJson(route('api.v1.galleries.show', 'deleted-show'))
              ->assertNotFound();
     }
-
-    // ─── Estructura de índice ─────────────────────────────────────────────────
 
     public function test_index_response_has_expected_structure(): void
     {
         $this->makeGallery(['slug' => 'gallery-structure', 'name' => 'Estructura']);
 
-        $this->getJson(route('api.v1.galleries.index'))
+        $this->withTenantHeader()
+             ->getJson(route('api.v1.galleries.index'))
              ->assertOk()
              ->assertJsonStructure([
                  'data' => [
                      '*' => [
-                         'id',
-                         'slug',
-                         'name',
-                         'description',
-                         'sort_order',
-                         'published_at',
-                         'items',
+                         'id', 'slug', 'name', 'description',
+                         'sort_order', 'published_at', 'items',
                      ],
                  ],
              ]);

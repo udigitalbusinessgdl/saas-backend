@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(php -v)",
+      "Bash(composer -V)",
+      "Bash(composer dump-autoload *)",
+      "Bash(php artisan *)",
+      "Bash(php -m)"
+    ]
+  }
+}

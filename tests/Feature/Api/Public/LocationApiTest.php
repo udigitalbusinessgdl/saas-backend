@@ -14,7 +14,7 @@ class LocationApiTest extends TestCase
 
     private function admin(): User
     {
-        return User::factory()->admin()->create();
+        return $this->tenantUser('admin');
     }
 
     private function makeLocation(array $overrides = []): Location
@@ -44,7 +44,7 @@ class LocationApiTest extends TestCase
     {
         $this->makeLocation();
 
-        $this->getJson(route('api.v1.locations.index'))
+        $this->withTenantHeader()->getJson(route('api.v1.locations.index'))
              ->assertOk()
              ->assertJsonCount(1, 'data');
     }
@@ -53,7 +53,7 @@ class LocationApiTest extends TestCase
     {
         $this->makeLocation(['status' => ContentStatus::Draft]);
 
-        $this->getJson(route('api.v1.locations.index'))
+        $this->withTenantHeader()->getJson(route('api.v1.locations.index'))
              ->assertOk()
              ->assertJsonCount(0, 'data');
     }
@@ -62,7 +62,7 @@ class LocationApiTest extends TestCase
     {
         $this->makeLocation(['status' => ContentStatus::Archived]);
 
-        $this->getJson(route('api.v1.locations.index'))
+        $this->withTenantHeader()->getJson(route('api.v1.locations.index'))
              ->assertOk()
              ->assertJsonCount(0, 'data');
     }
@@ -72,7 +72,7 @@ class LocationApiTest extends TestCase
         $location = $this->makeLocation();
         $location->delete();
 
-        $this->getJson(route('api.v1.locations.index'))
+        $this->withTenantHeader()->getJson(route('api.v1.locations.index'))
              ->assertOk()
              ->assertJsonCount(0, 'data');
     }
@@ -84,7 +84,7 @@ class LocationApiTest extends TestCase
         $this->makeLocation(['slug' => 'loc-b', 'sort_order' => 10, 'name' => 'B']);
         $this->makeLocation(['slug' => 'loc-a', 'sort_order' => 1, 'name' => 'A']);
 
-        $response = $this->getJson(route('api.v1.locations.index'))->assertOk();
+        $response = $this->withTenantHeader()->getJson(route('api.v1.locations.index'))->assertOk();
 
         $data = $response->json('data');
         $this->assertCount(2, $data);
@@ -102,7 +102,7 @@ class LocationApiTest extends TestCase
             'phone' => '+525551234567',
         ]);
 
-        $this->getJson(route('api.v1.locations.index'))
+        $this->withTenantHeader()->getJson(route('api.v1.locations.index'))
              ->assertOk()
              ->assertJsonStructure([
                  'data' => [
@@ -134,7 +134,7 @@ class LocationApiTest extends TestCase
     {
         $this->makeLocation(['lat' => 19.4326, 'lng' => -99.1332]);
 
-        $response = $this->getJson(route('api.v1.locations.index'))->assertOk();
+        $response = $this->withTenantHeader()->getJson(route('api.v1.locations.index'))->assertOk();
 
         $loc = $response->json('data.0');
         $this->assertIsFloat($loc['latitude']);
@@ -145,7 +145,7 @@ class LocationApiTest extends TestCase
     {
         $this->makeLocation(['lat' => null, 'lng' => null]);
 
-        $response = $this->getJson(route('api.v1.locations.index'))->assertOk();
+        $response = $this->withTenantHeader()->getJson(route('api.v1.locations.index'))->assertOk();
 
         $loc = $response->json('data.0');
         $this->assertNull($loc['latitude']);
@@ -156,7 +156,7 @@ class LocationApiTest extends TestCase
     {
         $this->makeLocation(['phones' => null]);
 
-        $response = $this->getJson(route('api.v1.locations.index'))->assertOk();
+        $response = $this->withTenantHeader()->getJson(route('api.v1.locations.index'))->assertOk();
 
         $loc = $response->json('data.0');
         $this->assertIsArray($loc['phones']);
@@ -167,7 +167,7 @@ class LocationApiTest extends TestCase
     {
         $this->makeLocation(['is_primary' => true]);
 
-        $response = $this->getJson(route('api.v1.locations.index'))->assertOk();
+        $response = $this->withTenantHeader()->getJson(route('api.v1.locations.index'))->assertOk();
 
         $loc = $response->json('data.0');
         $this->assertTrue($loc['is_primary']);

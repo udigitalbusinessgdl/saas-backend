@@ -10,6 +10,7 @@ return new class extends Migration
     {
         Schema::create('promotion_products', function (Blueprint $table): void {
             $table->id();
+            $table->foreignId('tenant_id')->constrained('tenants')->cascadeOnDelete();
 
             $table->foreignId('promotion_id')
                   ->constrained('promotions')

@@ -16,13 +16,11 @@
     {{-- Cabecera --}}
     <div class="flex items-center justify-between">
         <div>
-            <h1 class="text-xl font-semibold text-slate-900">Categorías</h1>
-            <p class="text-sm text-slate-500 mt-0.5">{{ $categories->total() }} registros en total</p>
+            <h1 class="page-title">Categorías</h1>
+            <p class="page-subtitle">{{ $categories->total() }} registros en total</p>
         </div>
         @can('create', \App\Models\ProductCategory::class)
-            <a href="{{ route('admin.categories.create') }}"
-               class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm
-                      font-medium text-white shadow-sm hover:bg-indigo-700 transition-colors">
+            <a href="{{ route('admin.categories.create') }}" class="btn-tenant">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
                 </svg>
@@ -31,33 +29,31 @@
         @endcan
     </div>
 
-    {{-- Tabla --}}
-    <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <table class="min-w-full divide-y divide-slate-200">
-            <thead class="bg-slate-50">
+    <div class="data-table-wrap">
+        <table class="data-table">
+            <thead>
                 <tr>
-                    <th class="px-5 py-3.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Nombre</th>
-                    <th class="px-5 py-3.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Estado</th>
-                    <th class="px-5 py-3.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Orden</th>
-                    <th class="px-5 py-3.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Productos</th>
-                    <th class="px-5 py-3.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Creada</th>
-                    <th class="relative px-5 py-3.5"><span class="sr-only">Acciones</span></th>
+                    <th class="data-table-th">Nombre</th>
+                    <th class="data-table-th">Estado</th>
+                    <th class="data-table-th">Orden</th>
+                    <th class="data-table-th">Productos</th>
+                    <th class="data-table-th">Creada</th>
+                    <th class="data-table-th text-right"><span class="sr-only">Acciones</span></th>
                 </tr>
             </thead>
-            <tbody class="divide-y divide-slate-100">
+            <tbody>
                 @forelse($categories as $category)
                     @php $deleted = $category->trashed(); @endphp
-                    <tr class="{{ $deleted ? 'bg-slate-50/60 opacity-60' : 'hover:bg-slate-50/50' }} transition-colors">
+                    <tr class="{{ $deleted ? 'data-table-row-deleted' : '' }}">
 
                         {{-- Nombre --}}
-                        <td class="px-5 py-4">
+                        <td class="data-table-td">
                             <div class="flex items-center gap-2">
                                 @if($deleted)
-                                    <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium
-                                                 bg-red-100 text-red-700 ring-1 ring-red-200">Eliminada</span>
+                                    <span class="chip chip--deleted">Eliminada</span>
                                 @endif
                                 <div>
-                                    <p class="text-sm font-medium text-slate-900 {{ $deleted ? 'line-through' : '' }}">
+                                    <p class="font-medium text-slate-900 {{ $deleted ? 'line-through' : '' }}">
                                         {{ $category->esTranslation?->name ?? '—' }}
                                     </p>
                                     <p class="text-xs text-slate-400 font-mono">{{ $category->slug }}</p>
@@ -66,81 +62,75 @@
                         </td>
 
                         {{-- Estado --}}
-                        <td class="px-5 py-4">
+                        <td class="data-table-td">
                             @if(!$deleted)
                                 @include('admin.partials._status-badge', ['status' => $category->status])
                             @endif
                         </td>
 
                         {{-- Orden --}}
-                        <td class="px-5 py-4 text-sm text-slate-600">{{ $category->sort_order }}</td>
+                        <td class="data-table-td text-slate-500">{{ $category->sort_order }}</td>
 
                         {{-- Productos --}}
-                        <td class="px-5 py-4 text-sm text-slate-600">{{ $category->products_count }}</td>
+                        <td class="data-table-td text-slate-500">{{ $category->products_count }}</td>
 
                         {{-- Fecha --}}
-                        <td class="px-5 py-4 text-sm text-slate-400">
+                        <td class="data-table-td text-slate-400 text-xs">
                             {{ $category->created_at->format('d/m/Y') }}
                         </td>
 
                         {{-- Acciones --}}
-                        <td class="px-5 py-4 text-right">
-                            <div class="flex items-center justify-end gap-2">
+                        <td class="data-table-td">
+                            <div class="row-actions">
                                 @if($deleted)
                                     @can('restore', $category)
-                                        <form method="POST"
-                                              action="{{ route('admin.categories.restore', $category->id) }}">
-                                            @csrf
-                                            <button type="submit"
-                                                    class="text-xs font-medium text-indigo-600 hover:text-indigo-800 transition-colors">
-                                                Restaurar
-                                            </button>
-                                        </form>
+                                        @include('admin.partials._row-action', [
+                                            'icon'    => 'restore',
+                                            'label'   => 'Restaurar',
+                                            'action'  => route('admin.categories.restore', $category->id),
+                                            'variant' => 'info',
+                                        ])
                                     @endcan
                                 @else
-                                    {{-- Publicar / Archivar --}}
-                                    @if($category->isDraft())
+                                    {{-- Publicar / Reactivar --}}
+                                    @if($category->isDraft() || $category->isArchived())
                                         @can('publish', $category)
-                                            <form method="POST"
-                                                  action="{{ route('admin.categories.publish', $category) }}">
-                                                @csrf
-                                                <button type="submit"
-                                                        class="text-xs font-medium text-green-600 hover:text-green-800 transition-colors">
-                                                    Publicar
-                                                </button>
-                                            </form>
+                                            @include('admin.partials._row-action', [
+                                                'icon'    => 'publish',
+                                                'label'   => $category->isArchived() ? 'Reactivar' : 'Publicar',
+                                                'action'  => route('admin.categories.publish', $category),
+                                                'variant' => 'positive',
+                                            ])
                                         @endcan
                                     @elseif($category->isPublished())
                                         @can('archive', $category)
-                                            <form method="POST"
-                                                  action="{{ route('admin.categories.archive', $category) }}">
-                                                @csrf
-                                                <button type="submit"
-                                                        class="text-xs font-medium text-amber-600 hover:text-amber-800 transition-colors">
-                                                    Archivar
-                                                </button>
-                                            </form>
+                                            @include('admin.partials._row-action', [
+                                                'icon'    => 'archive',
+                                                'label'   => 'Archivar',
+                                                'action'  => route('admin.categories.archive', $category),
+                                                'variant' => 'warn',
+                                            ])
                                         @endcan
                                     @endif
 
                                     {{-- Editar --}}
-                                    <a href="{{ route('admin.categories.edit', $category) }}"
-                                       class="text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors">
-                                        Editar
-                                    </a>
+                                    @include('admin.partials._row-action', [
+                                        'icon'    => 'edit',
+                                        'label'   => 'Editar',
+                                        'href'    => route('admin.categories.edit', $category),
+                                        'variant' => 'info',
+                                    ])
 
                                     {{-- Eliminar --}}
                                     @can('delete', $category)
-                                        <form method="POST"
-                                              action="{{ route('admin.categories.destroy', $category) }}"
-                                              onsubmit="return confirm('¿Eliminar esta categoría?')">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit"
-                                                    class="text-xs font-medium text-red-500 hover:text-red-700 transition-colors">
-                                                Eliminar
-                                            </button>
-                                        </form>
+                                        @include('admin.partials._row-action', [
+                                            'icon'    => 'delete',
+                                            'label'   => 'Eliminar',
+                                            'action'  => route('admin.categories.destroy', $category),
+                                            'method'  => 'DELETE',
+                                            'variant' => 'danger',
+                                            'confirm' => '¿Eliminar esta categoría?',
+                                        ])
                                     @endcan
                                 @endif
                             </div>
@@ -148,7 +138,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6" class="px-5 py-12 text-center text-sm text-slate-400">
+                        <td colspan="6" class="data-table-empty">
                             No hay categorías registradas.
                         </td>
                     </tr>
@@ -157,7 +147,7 @@
         </table>
 
         @if($categories->hasPages())
-            <div class="px-5 py-4 border-t border-slate-100">
+            <div class="px-4 py-3 border-t border-slate-100">
                 {{ $categories->links() }}
             </div>
         @endif

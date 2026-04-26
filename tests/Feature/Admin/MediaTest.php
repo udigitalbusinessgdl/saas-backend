@@ -20,13 +20,16 @@ class MediaTest extends TestCase
         Storage::fake('r2');
     }
 
-    // ─── index ────────────────────────────────────────────────────────────────
+    private function actingAsTenant(User $user): self
+    {
+        return $this->withSession(['tenant_id' => $this->tenant->id])->actingAs($user);
+    }
 
     public function test_index_returns_200_for_authenticated_user(): void
     {
-        $user = User::factory()->create();
+        $user = $this->tenantUser('admin');
 
-        $this->actingAs($user)
+        $this->actingAsTenant($user)
              ->get(route('admin.media.index'))
              ->assertOk();
     }
@@ -39,63 +42,57 @@ class MediaTest extends TestCase
 
     public function test_index_shows_empty_state(): void
     {
-        $user = User::factory()->create();
+        $user = $this->tenantUser('admin');
 
-        $this->actingAs($user)
+        $this->actingAsTenant($user)
              ->get(route('admin.media.index'))
              ->assertSee('No hay archivos subidos');
     }
 
     public function test_index_lists_existing_assets(): void
     {
-        $user  = User::factory()->create();
+        $user  = $this->tenantUser('admin');
         $asset = MediaAsset::factory()->create(['filename' => 'foto-pastel.jpg']);
 
-        $this->actingAs($user)
+        $this->actingAsTenant($user)
              ->get(route('admin.media.index'))
              ->assertSee('foto-pastel.jpg');
     }
 
-    // ─── create ───────────────────────────────────────────────────────────────
-
     public function test_create_returns_200(): void
     {
-        $user = User::factory()->create();
+        $user = $this->tenantUser('admin');
 
-        $this->actingAs($user)
+        $this->actingAsTenant($user)
              ->get(route('admin.media.create'))
              ->assertOk()
              ->assertSee('Subir archivo');
     }
 
-    // ─── store — valid upload ─────────────────────────────────────────────────
-
     public function test_valid_image_upload_stores_file_and_metadata(): void
     {
-        $user = User::factory()->admin()->create();
+        $user = $this->tenantUser('admin');
         $file = UploadedFile::fake()->image('pastel.jpg', 800, 600)->size(500);
 
-        $this->actingAs($user)
+        $this->actingAsTenant($user)
              ->post(route('admin.media.store'), ['file' => $file])
              ->assertRedirect();
 
-        // DB record created
         $asset = MediaAsset::first();
         $this->assertNotNull($asset);
         $this->assertEquals('pastel.jpg', $asset->filename);
         $this->assertEquals('r2', $asset->disk);
         $this->assertEquals($user->id, $asset->uploaded_by);
 
-        // File on disk
         Storage::disk('r2')->assertExists($asset->path);
     }
 
     public function test_upload_with_png(): void
     {
-        $user = User::factory()->create();
+        $user = $this->tenantUser('admin');
         $file = UploadedFile::fake()->image('logo.png')->size(200);
 
-        $this->actingAs($user)
+        $this->actingAsTenant($user)
              ->post(route('admin.media.store'), ['file' => $file])
              ->assertRedirect();
 
@@ -104,10 +101,10 @@ class MediaTest extends TestCase
 
     public function test_upload_stores_alt_text(): void
     {
-        $user = User::factory()->create();
+        $user = $this->tenantUser('admin');
         $file = UploadedFile::fake()->image('img.jpg')->size(100);
 
-        $this->actingAs($user)
+        $this->actingAsTenant($user)
              ->post(route('admin.media.store'), [
                  'file'     => $file,
                  'alt_text' => 'Tarta de chocolate',
@@ -118,10 +115,10 @@ class MediaTest extends TestCase
 
     public function test_upload_sets_uploaded_by(): void
     {
-        $user = User::factory()->create();
+        $user = $this->tenantUser('admin');
         $file = UploadedFile::fake()->image('x.jpg')->size(50);
 
-        $this->actingAs($user)
+        $this->actingAsTenant($user)
              ->post(route('admin.media.store'), ['file' => $file]);
 
         $this->assertDatabaseHas('media_assets', ['uploaded_by' => $user->id]);
@@ -129,10 +126,10 @@ class MediaTest extends TestCase
 
     public function test_upload_redirects_to_show_on_success(): void
     {
-        $user = User::factory()->create();
+        $user = $this->tenantUser('admin');
         $file = UploadedFile::fake()->image('x.jpg')->size(50);
 
-        $this->actingAs($user)
+        $this->actingAsTenant($user)
              ->post(route('admin.media.store'), ['file' => $file])
              ->assertRedirect(route('admin.media.show', MediaAsset::first()));
     }
@@ -145,23 +142,21 @@ class MediaTest extends TestCase
              ->assertRedirect(route('admin.login'));
     }
 
-    // ─── store — invalid uploads ──────────────────────────────────────────────
-
     public function test_upload_requires_file(): void
     {
-        $user = User::factory()->create();
+        $user = $this->tenantUser('admin');
 
-        $this->actingAs($user)
+        $this->actingAsTenant($user)
              ->post(route('admin.media.store'), [])
              ->assertSessionHasErrors('file');
     }
 
     public function test_upload_rejects_non_image_mime(): void
     {
-        $user = User::factory()->create();
+        $user = $this->tenantUser('admin');
         $file = UploadedFile::fake()->create('document.pdf', 100, 'application/pdf');
 
-        $this->actingAs($user)
+        $this->actingAsTenant($user)
              ->post(route('admin.media.store'), ['file' => $file])
              ->assertSessionHasErrors('file');
 
@@ -170,10 +165,10 @@ class MediaTest extends TestCase
 
     public function test_upload_rejects_file_over_10mb(): void
     {
-        $user = User::factory()->create();
-        $file = UploadedFile::fake()->image('huge.jpg')->size(10_241); // > 10 MB
+        $user = $this->tenantUser('admin');
+        $file = UploadedFile::fake()->image('huge.jpg')->size(10_241);
 
-        $this->actingAs($user)
+        $this->actingAsTenant($user)
              ->post(route('admin.media.store'), ['file' => $file])
              ->assertSessionHasErrors('file');
 
@@ -182,10 +177,10 @@ class MediaTest extends TestCase
 
     public function test_upload_rejects_alt_text_over_255_chars(): void
     {
-        $user = User::factory()->create();
+        $user = $this->tenantUser('admin');
         $file = UploadedFile::fake()->image('x.jpg')->size(50);
 
-        $this->actingAs($user)
+        $this->actingAsTenant($user)
              ->post(route('admin.media.store'), [
                  'file'     => $file,
                  'alt_text' => str_repeat('a', 256),
@@ -193,14 +188,12 @@ class MediaTest extends TestCase
              ->assertSessionHasErrors('alt_text');
     }
 
-    // ─── show ─────────────────────────────────────────────────────────────────
-
     public function test_show_returns_200(): void
     {
-        $user  = User::factory()->create();
+        $user  = $this->tenantUser('admin');
         $asset = MediaAsset::factory()->create();
 
-        $this->actingAs($user)
+        $this->actingAsTenant($user)
              ->get(route('admin.media.show', $asset))
              ->assertOk()
              ->assertSee($asset->filename);
@@ -208,42 +201,46 @@ class MediaTest extends TestCase
 
     public function test_show_displays_metadata(): void
     {
-        $user  = User::factory()->create();
+        $user  = $this->tenantUser('admin');
         $asset = MediaAsset::factory()->create(['mime_type' => 'image/png']);
 
-        $this->actingAs($user)
+        $this->actingAsTenant($user)
              ->get(route('admin.media.show', $asset))
              ->assertSee('image/png');
     }
 
-    // ─── destroy ──────────────────────────────────────────────────────────────
-
     public function test_admin_can_delete_unlinked_asset(): void
     {
-        $user  = User::factory()->admin()->create();
-        $file  = UploadedFile::fake()->image('del.jpg')->size(50);
+        $user = $this->tenantUser('admin');
+        $file = UploadedFile::fake()->image('del.jpg')->size(50);
 
-        $this->actingAs($user)->post(route('admin.media.store'), ['file' => $file]);
+        $this->actingAsTenant($user)->post(route('admin.media.store'), ['file' => $file]);
         $asset = MediaAsset::first();
 
-        $this->actingAs($user)
+        $this->actingAsTenant($user)
              ->delete(route('admin.media.destroy', $asset))
              ->assertRedirect(route('admin.media.index'));
 
         $this->assertSoftDeleted('media_assets', ['id' => $asset->id]);
-        Storage::disk('r2')->assertMissing($asset->path);
+        // Soft delete preserva el archivo físico (ver MediaService::delete docblock).
+        Storage::disk('r2')->assertExists($asset->path);
     }
 
     public function test_cannot_delete_linked_asset(): void
     {
-        $user    = User::factory()->admin()->create();
+        $user    = $this->tenantUser('admin');
         $asset   = MediaAsset::factory()->create(['uploaded_by' => $user->id]);
         $product = Product::factory()->create();
 
-        // Link asset to product
-        $product->media()->attach($asset->id, ['collection' => 'gallery', 'sort_order' => 0]);
+        // tenant_id se incluye porque syncWithoutDetaching/attach pasa por
+        // un INSERT raw que no dispara el observer de BelongsToTenant.
+        $product->media()->attach($asset->id, [
+            'tenant_id'  => $this->tenant->id,
+            'collection' => 'gallery',
+            'sort_order' => 0,
+        ]);
 
-        $this->actingAs($user)
+        $this->actingAsTenant($user)
              ->delete(route('admin.media.destroy', $asset))
              ->assertRedirect()
              ->assertSessionHas('error');
@@ -253,33 +250,31 @@ class MediaTest extends TestCase
 
     public function test_editor_cannot_delete_asset(): void
     {
-        $editor = User::factory()->create(); // editor by default
+        $editor = $this->tenantUser('editor');
         $asset  = MediaAsset::factory()->create();
 
-        $this->actingAs($editor)
+        $this->actingAsTenant($editor)
              ->delete(route('admin.media.destroy', $asset))
              ->assertForbidden();
     }
 
-    // ─── Product media attachment ─────────────────────────────────────────────
-
     public function test_product_media_index_returns_200(): void
     {
-        $user    = User::factory()->create();
+        $user    = $this->tenantUser('admin');
         $product = Product::factory()->create();
 
-        $this->actingAs($user)
+        $this->actingAsTenant($user)
              ->get(route('admin.products.media.index', $product))
              ->assertOk();
     }
 
     public function test_can_attach_media_to_product(): void
     {
-        $user    = User::factory()->admin()->create();
+        $user    = $this->tenantUser('admin');
         $asset   = MediaAsset::factory()->create();
         $product = Product::factory()->create();
 
-        $this->actingAs($user)
+        $this->actingAsTenant($user)
              ->post(route('admin.products.media.attach', [$product, $asset]), [
                  'collection' => 'gallery',
              ])
@@ -295,13 +290,13 @@ class MediaTest extends TestCase
 
     public function test_attaching_same_asset_twice_does_not_duplicate(): void
     {
-        $user    = User::factory()->create();
+        $user    = $this->tenantUser('admin');
         $asset   = MediaAsset::factory()->create();
         $product = Product::factory()->create();
 
-        $this->actingAs($user)->post(route('admin.products.media.attach', [$product, $asset]),
+        $this->actingAsTenant($user)->post(route('admin.products.media.attach', [$product, $asset]),
             ['collection' => 'gallery']);
-        $this->actingAs($user)->post(route('admin.products.media.attach', [$product, $asset]),
+        $this->actingAsTenant($user)->post(route('admin.products.media.attach', [$product, $asset]),
             ['collection' => 'gallery']);
 
         $this->assertDatabaseCount('mediables', 1);
@@ -309,13 +304,17 @@ class MediaTest extends TestCase
 
     public function test_can_detach_media_from_product(): void
     {
-        $user    = User::factory()->admin()->create();
+        $user    = $this->tenantUser('admin');
         $asset   = MediaAsset::factory()->create();
         $product = Product::factory()->create();
 
-        $product->media()->attach($asset->id, ['collection' => 'gallery', 'sort_order' => 0]);
+        $product->media()->attach($asset->id, [
+            'tenant_id'  => $this->tenant->id,
+            'collection' => 'gallery',
+            'sort_order' => 0,
+        ]);
 
-        $this->actingAs($user)
+        $this->actingAsTenant($user)
              ->delete(route('admin.products.media.detach', [$product, $asset]), [
                  'collection' => 'gallery',
              ])
@@ -329,6 +328,7 @@ class MediaTest extends TestCase
 
     public function test_guest_cannot_access_product_media(): void
     {
+        $this->setupTenant();
         $product = Product::factory()->create();
 
         $this->get(route('admin.products.media.index', $product))

@@ -24,6 +24,7 @@ class PricingServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->setupTenant();   // bind tenant para que BelongsToTenant trait fille tenant_id
         $this->service = new PricingService();
     }
 

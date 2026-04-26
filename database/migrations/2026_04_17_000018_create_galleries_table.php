@@ -19,7 +19,8 @@ return new class extends Migration
     {
         Schema::create('galleries', function (Blueprint $table): void {
             $table->id();
-            $table->string('slug', 160)->unique();
+            $table->foreignId('tenant_id')->constrained('tenants')->cascadeOnDelete();
+            $table->string('slug', 160);
             $table->string('status', 20)->default('draft');
             $table->unsignedSmallInteger('sort_order')->default(0);
             $table->timestamp('published_at')->nullable();
@@ -30,6 +31,7 @@ return new class extends Migration
             $table->timestamps();
 
             $table->index(['status', 'deleted_at', 'sort_order'], 'galleries_listing_idx');
+            $table->unique(['tenant_id', 'slug'], 'galleries_tenant_slug_unique');
         });
 
         Schema::create('gallery_translations', function (Blueprint $table): void {
@@ -45,6 +47,7 @@ return new class extends Migration
 
         Schema::create('gallery_items', function (Blueprint $table): void {
             $table->id();
+            $table->foreignId('tenant_id')->constrained('tenants')->cascadeOnDelete();
             $table->foreignId('gallery_id')->constrained('galleries')->cascadeOnDelete();
             $table->foreignId('media_asset_id')->constrained('media_assets')->cascadeOnDelete();
             $table->unsignedSmallInteger('sort_order')->default(0);

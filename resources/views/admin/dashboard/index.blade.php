@@ -11,7 +11,13 @@
 
     <h1 class="text-xl font-semibold text-slate-900">
         Bienvenido, {{ auth()->user()->name }}
-        <span class="ml-2 text-sm font-normal text-slate-400">{{ auth()->user()->role->label() }}</span>
+        <span class="ml-2 text-sm font-normal text-slate-400">
+            @if(auth()->user()->isSuperAdmin())
+                Super-admin
+            @else
+                {{ auth()->user()->currentTenantUser()?->role->label() ?? '—' }}
+            @endif
+        </span>
     </h1>
 
     {{-- ── Métricas de contenido ────────────────────────────────────────────── --}}

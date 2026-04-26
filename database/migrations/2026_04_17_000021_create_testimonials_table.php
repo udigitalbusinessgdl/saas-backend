@@ -21,6 +21,7 @@ return new class extends Migration
     {
         Schema::create('testimonials', function (Blueprint $table): void {
             $table->id();
+            $table->foreignId('tenant_id')->constrained('tenants')->cascadeOnDelete();
             $table->string('customer_name', 200);
             $table->string('customer_title', 200)->nullable();   // ej. "Novia feliz 2024"
             $table->unsignedTinyInteger('rating')->default(5);   // 1-5, validado en app

@@ -16,6 +16,13 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->redirectGuestsTo('/admin/login');
         $middleware->redirectUsersTo('/admin/dashboard');
+
+        $middleware->alias([
+            'tenant.session' => \App\Http\Middleware\IdentifyTenantFromSession::class,
+            'tenant.header'  => \App\Http\Middleware\IdentifyTenantFromHeader::class,
+            'tenant.belongs' => \App\Http\Middleware\EnsureUserBelongsToTenant::class,
+            'super-admin'    => \App\Http\Middleware\RequireSuperAdmin::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
 

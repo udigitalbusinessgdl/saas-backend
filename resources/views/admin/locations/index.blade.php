@@ -14,89 +14,98 @@
 <div class="space-y-5">
     <div class="flex items-center justify-between">
         <div>
-            <h1 class="text-xl font-semibold text-slate-900">Sucursales</h1>
-            <p class="text-sm text-slate-500 mt-0.5">{{ $locations->total() }} registros en total</p>
+            <h1 class="page-title">Sucursales</h1>
+            <p class="page-subtitle">{{ $locations->total() }} registros en total</p>
         </div>
         @can('create', \App\Models\Location::class)
-            <a href="{{ route('admin.locations.create') }}"
-               class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 transition-colors">
+            <a href="{{ route('admin.locations.create') }}" class="btn-tenant">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                </svg>
                 Nueva sucursal
             </a>
         @endcan
     </div>
 
-    <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <table class="min-w-full divide-y divide-slate-200">
-            <thead class="bg-slate-50">
+    <div class="data-table-wrap">
+        <table class="data-table">
+            <thead>
                 <tr>
-                    <th class="px-5 py-3.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Nombre</th>
-                    <th class="px-5 py-3.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Dirección</th>
-                    <th class="px-5 py-3.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Teléfonos</th>
-                    <th class="px-5 py-3.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Estado</th>
-                    <th class="px-5 py-3.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Orden</th>
-                    <th class="relative px-5 py-3.5"><span class="sr-only">Acciones</span></th>
+                    <th class="data-table-th">Nombre</th>
+                    <th class="data-table-th">Dirección</th>
+                    <th class="data-table-th">Teléfonos</th>
+                    <th class="data-table-th">Estado</th>
+                    <th class="data-table-th">Orden</th>
+                    <th class="data-table-th text-right"><span class="sr-only">Acciones</span></th>
                 </tr>
             </thead>
-            <tbody class="divide-y divide-slate-100">
+            <tbody>
                 @forelse($locations as $location)
                     @php $deleted = $location->trashed(); @endphp
-                    <tr class="{{ $deleted ? 'bg-slate-50/60 opacity-60' : 'hover:bg-slate-50/50' }} transition-colors">
-                        <td class="px-5 py-4">
-                            <div>
-                                <p class="text-sm font-medium text-slate-900 {{ $deleted ? 'line-through' : '' }}">{{ $location->esTranslation?->name ?? '—' }}</p>
-                                <p class="text-xs text-slate-400 font-mono">{{ $location->slug }}</p>
+                    <tr class="{{ $deleted ? 'data-table-row-deleted' : '' }}">
+                        <td class="data-table-td">
+                            <div class="flex items-center gap-2">
+                                @if($deleted)<span class="chip chip--deleted">Eliminada</span>@endif
+                                <div>
+                                    <p class="font-medium text-slate-900 {{ $deleted ? 'line-through' : '' }}">{{ $location->esTranslation?->name ?? '—' }}</p>
+                                    <p class="text-xs text-slate-400 font-mono">{{ $location->slug }}</p>
+                                </div>
                             </div>
                         </td>
-                        <td class="px-5 py-4 text-sm text-slate-600">{{ $location->address }}</td>
-                        <td class="px-5 py-4 text-sm text-slate-600">{{ implode(', ', $location->phones ?? []) ?: ($location->phone ?? '—') }}</td>
-                        <td class="px-5 py-4">@if(!$deleted) @include('admin.partials._status-badge', ['status' => $location->status]) @endif</td>
-                        <td class="px-5 py-4 text-sm text-slate-600">{{ $location->sort_order }}</td>
-                        <td class="px-5 py-4 text-right">
-                            <div class="flex items-center justify-end gap-2">
+                        <td class="data-table-td text-slate-600">{{ $location->address }}</td>
+                        <td class="data-table-td text-slate-600">{{ implode(', ', $location->phones ?? []) ?: ($location->phone ?? '—') }}</td>
+                        <td class="data-table-td">@if(!$deleted) @include('admin.partials._status-badge', ['status' => $location->status]) @endif</td>
+                        <td class="data-table-td text-slate-500">{{ $location->sort_order }}</td>
+                        <td class="data-table-td">
+                            <div class="row-actions">
                                 @if($deleted)
                                     @can('restore', $location)
-                                        <form method="POST" action="{{ route('admin.locations.restore', $location->id) }}">@csrf
-                                            <button type="submit" class="text-xs font-medium text-indigo-600 hover:text-indigo-800">Restaurar</button>
-                                        </form>
+                                        @include('admin.partials._row-action', [
+                                            'icon'=>'restore','label'=>'Restaurar',
+                                            'action'=>route('admin.locations.restore', $location->id),'variant'=>'info',
+                                        ])
                                     @endcan
                                 @else
-                                    @if($location->isDraft())
+                                    @if($location->isDraft() || $location->isArchived())
                                         @can('publish', $location)
-                                            <form method="POST" action="{{ route('admin.locations.publish', $location) }}">@csrf
-                                                <button type="submit" class="text-xs font-medium text-green-600 hover:text-green-800">Publicar</button>
-                                            </form>
+                                            @include('admin.partials._row-action', [
+                                                'icon'=>'publish','label'=>$location->isArchived() ? 'Reactivar' : 'Publicar',
+                                                'action'=>route('admin.locations.publish', $location),'variant'=>'positive',
+                                            ])
                                         @endcan
                                     @elseif($location->isPublished())
                                         @can('archive', $location)
-                                            <form method="POST" action="{{ route('admin.locations.archive', $location) }}">@csrf
-                                                <button type="submit" class="text-xs font-medium text-amber-600 hover:text-amber-800">Archivar</button>
-                                            </form>
+                                            @include('admin.partials._row-action', [
+                                                'icon'=>'archive','label'=>'Archivar',
+                                                'action'=>route('admin.locations.archive', $location),'variant'=>'warn',
+                                            ])
                                         @endcan
                                     @endif
 
-                                    <a href="{{ route('admin.locations.edit', $location) }}" class="text-xs font-medium text-slate-600 hover:text-slate-900">Editar</a>
+                                    @include('admin.partials._row-action', [
+                                        'icon'=>'edit','label'=>'Editar',
+                                        'href'=>route('admin.locations.edit', $location),'variant'=>'info',
+                                    ])
 
                                     @can('delete', $location)
-                                        <form method="POST" action="{{ route('admin.locations.destroy', $location) }}" onsubmit="return confirm('¿Eliminar esta sucursal?')">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="text-xs font-medium text-red-500 hover:text-red-700">Eliminar</button>
-                                        </form>
+                                        @include('admin.partials._row-action', [
+                                            'icon'=>'delete','label'=>'Eliminar',
+                                            'action'=>route('admin.locations.destroy', $location),'method'=>'DELETE',
+                                            'variant'=>'danger','confirm'=>'¿Eliminar esta sucursal?',
+                                        ])
                                     @endcan
                                 @endif
                             </div>
                         </td>
                     </tr>
                 @empty
-                    <tr>
-                        <td colspan="6" class="px-5 py-12 text-center text-sm text-slate-400">No hay sucursales registradas.</td>
-                    </tr>
+                    <tr><td colspan="6" class="data-table-empty">No hay sucursales registradas.</td></tr>
                 @endforelse
             </tbody>
         </table>
 
         @if($locations->hasPages())
-            <div class="px-5 py-4 border-t border-slate-100">{{ $locations->links() }}</div>
+            <div class="px-4 py-3 border-t border-slate-100">{{ $locations->links() }}</div>
         @endif
     </div>
 </div>

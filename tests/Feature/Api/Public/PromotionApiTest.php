@@ -14,7 +14,7 @@ class PromotionApiTest extends TestCase
 
     private function createAdmin(): User
     {
-        return User::factory()->admin()->create();
+        return $this->tenantUser('admin');
     }
 
     private function makePromotion(array $overrides = []): Promotion
@@ -43,7 +43,7 @@ class PromotionApiTest extends TestCase
     {
         $this->makePromotion();
 
-        $this->getJson(route('api.v1.promotions.index'))
+        $this->withTenantHeader()->getJson(route('api.v1.promotions.index'))
              ->assertOk()
              ->assertJsonCount(1, 'data');
     }
@@ -52,7 +52,7 @@ class PromotionApiTest extends TestCase
     {
         $this->makePromotion(['status' => ContentStatus::Draft]);
 
-        $this->getJson(route('api.v1.promotions.index'))
+        $this->withTenantHeader()->getJson(route('api.v1.promotions.index'))
              ->assertOk()
              ->assertJsonCount(0, 'data');
     }
@@ -61,7 +61,7 @@ class PromotionApiTest extends TestCase
     {
         $this->makePromotion(['status' => ContentStatus::Archived]);
 
-        $this->getJson(route('api.v1.promotions.index'))
+        $this->withTenantHeader()->getJson(route('api.v1.promotions.index'))
              ->assertOk()
              ->assertJsonCount(0, 'data');
     }
@@ -71,7 +71,7 @@ class PromotionApiTest extends TestCase
         $promotion = $this->makePromotion();
         $promotion->delete();
 
-        $this->getJson(route('api.v1.promotions.index'))
+        $this->withTenantHeader()->getJson(route('api.v1.promotions.index'))
              ->assertOk()
              ->assertJsonCount(0, 'data');
     }
@@ -83,7 +83,7 @@ class PromotionApiTest extends TestCase
             'end_at'   => now()->subDay(),
         ]);
 
-        $this->getJson(route('api.v1.promotions.index'))
+        $this->withTenantHeader()->getJson(route('api.v1.promotions.index'))
              ->assertOk()
              ->assertJsonCount(0, 'data');
     }
@@ -95,7 +95,7 @@ class PromotionApiTest extends TestCase
             'end_at'   => now()->addDays(5),
         ]);
 
-        $this->getJson(route('api.v1.promotions.index'))
+        $this->withTenantHeader()->getJson(route('api.v1.promotions.index'))
              ->assertOk()
              ->assertJsonCount(0, 'data');
     }
@@ -107,7 +107,7 @@ class PromotionApiTest extends TestCase
             'end_at'   => now()->addDay(),
         ]);
 
-        $this->getJson(route('api.v1.promotions.index'))
+        $this->withTenantHeader()->getJson(route('api.v1.promotions.index'))
              ->assertOk()
              ->assertJsonCount(1, 'data');
     }
@@ -116,7 +116,7 @@ class PromotionApiTest extends TestCase
     {
         $this->makePromotion(['start_at' => null, 'end_at' => null]);
 
-        $this->getJson(route('api.v1.promotions.index'))
+        $this->withTenantHeader()->getJson(route('api.v1.promotions.index'))
              ->assertOk()
              ->assertJsonCount(1, 'data');
     }
@@ -141,7 +141,7 @@ class PromotionApiTest extends TestCase
         ]);
         $high->translations()->create(['lang_code' => 'es', 'title' => 'Alta prioridad']);
 
-        $response = $this->getJson(route('api.v1.promotions.index'))
+        $response = $this->withTenantHeader()->getJson(route('api.v1.promotions.index'))
                          ->assertOk();
 
         $data = $response->json('data');
@@ -155,7 +155,7 @@ class PromotionApiTest extends TestCase
     {
         $this->makePromotion(['title' => 'Promo estructura']);
 
-        $this->getJson(route('api.v1.promotions.index'))
+        $this->withTenantHeader()->getJson(route('api.v1.promotions.index'))
              ->assertOk()
              ->assertJsonStructure([
                  'data' => [

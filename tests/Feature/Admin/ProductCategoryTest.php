@@ -16,17 +16,22 @@ class ProductCategoryTest extends TestCase
 
     private function admin(): User
     {
-        return User::factory()->admin()->create();
+        return $this->tenantUser('admin');
     }
 
     private function owner(): User
     {
-        return User::factory()->owner()->create();
+        return $this->tenantUser('owner');
     }
 
     private function editor(): User
     {
-        return User::factory()->editor()->create();
+        return $this->tenantUser('editor');
+    }
+
+    private function actingAsTenant(User $user): self
+    {
+        return $this->session(['tenant_id' => $this->tenant->id])->actingAs($user);
     }
 
     private function categoryWithTranslation(array $overrides = []): ProductCategory
@@ -40,9 +45,10 @@ class ProductCategoryTest extends TestCase
 
     public function test_admin_can_list_categories(): void
     {
+        $admin = $this->admin();
         $this->categoryWithTranslation();
 
-        $this->actingAs($this->admin())
+        $this->actingAsTenant($admin)
              ->get(route('admin.categories.index'))
              ->assertOk()
              ->assertSee('Categorías');
@@ -50,7 +56,9 @@ class ProductCategoryTest extends TestCase
 
     public function test_editor_can_list_categories(): void
     {
-        $this->actingAs($this->editor())
+        $editor = $this->editor();
+
+        $this->actingAsTenant($editor)
              ->get(route('admin.categories.index'))
              ->assertOk();
     }
@@ -65,14 +73,18 @@ class ProductCategoryTest extends TestCase
 
     public function test_admin_can_view_create_form(): void
     {
-        $this->actingAs($this->admin())
+        $admin = $this->admin();
+
+        $this->actingAsTenant($admin)
              ->get(route('admin.categories.create'))
              ->assertOk();
     }
 
     public function test_admin_can_store_category(): void
     {
-        $this->actingAs($this->admin())
+        $admin = $this->admin();
+
+        $this->actingAsTenant($admin)
              ->post(route('admin.categories.store'), [
                  'name'        => 'Pasteles Navideños',
                  'description' => 'Colección especial de navidad',
@@ -89,7 +101,9 @@ class ProductCategoryTest extends TestCase
 
     public function test_store_fails_without_name(): void
     {
-        $this->actingAs($this->admin())
+        $admin = $this->admin();
+
+        $this->actingAsTenant($admin)
              ->post(route('admin.categories.store'), [])
              ->assertStatus(302)
              ->assertSessionHasErrors('name');
@@ -97,7 +111,9 @@ class ProductCategoryTest extends TestCase
 
     public function test_store_fails_with_invalid_slug_format(): void
     {
-        $this->actingAs($this->admin())
+        $admin = $this->admin();
+
+        $this->actingAsTenant($admin)
              ->post(route('admin.categories.store'), [
                  'name' => 'Válido',
                  'slug' => 'Slug Con Espacios!',
@@ -107,10 +123,12 @@ class ProductCategoryTest extends TestCase
 
     public function test_slugs_are_auto_generated_and_unique(): void
     {
+        $admin = $this->admin();
+
         // Crear una categoría que ya ocupa el slug 'tortas-de-boda'
         ProductCategory::factory()->withTranslation('Tortas de Boda')->create(['slug' => 'tortas-de-boda']);
 
-        $this->actingAs($this->admin())
+        $this->actingAsTenant($admin)
              ->post(route('admin.categories.store'), ['name' => 'Tortas de Boda'])
              ->assertRedirect(route('admin.categories.index'));
 
@@ -121,18 +139,20 @@ class ProductCategoryTest extends TestCase
 
     public function test_admin_can_view_edit_form(): void
     {
+        $admin    = $this->admin();
         $category = $this->categoryWithTranslation();
 
-        $this->actingAs($this->admin())
+        $this->actingAsTenant($admin)
              ->get(route('admin.categories.edit', $category))
              ->assertOk();
     }
 
     public function test_admin_can_update_category(): void
     {
+        $admin    = $this->admin();
         $category = $this->categoryWithTranslation();
 
-        $this->actingAs($this->admin())
+        $this->actingAsTenant($admin)
              ->put(route('admin.categories.update', $category), [
                  'name'        => 'Nombre actualizado',
                  'description' => 'Nueva descripción',
@@ -147,9 +167,10 @@ class ProductCategoryTest extends TestCase
 
     public function test_update_fails_without_name(): void
     {
+        $admin    = $this->admin();
         $category = $this->categoryWithTranslation();
 
-        $this->actingAs($this->admin())
+        $this->actingAsTenant($admin)
              ->put(route('admin.categories.update', $category), ['name' => ''])
              ->assertSessionHasErrors('name');
     }
@@ -158,9 +179,10 @@ class ProductCategoryTest extends TestCase
 
     public function test_admin_can_soft_delete_category(): void
     {
+        $admin    = $this->admin();
         $category = $this->categoryWithTranslation();
 
-        $this->actingAs($this->admin())
+        $this->actingAsTenant($admin)
              ->delete(route('admin.categories.destroy', $category))
              ->assertRedirect(route('admin.categories.index'));
 
@@ -169,10 +191,11 @@ class ProductCategoryTest extends TestCase
 
     public function test_admin_can_restore_deleted_category(): void
     {
+        $admin    = $this->admin();
         $category = $this->categoryWithTranslation();
         $category->delete();
 
-        $this->actingAs($this->admin())
+        $this->actingAsTenant($admin)
              ->post(route('admin.categories.restore', $category->id))
              ->assertRedirect(route('admin.categories.index'));
 
@@ -185,10 +208,11 @@ class ProductCategoryTest extends TestCase
 
     public function test_editor_cannot_restore_category(): void
     {
+        $editor   = $this->editor();
         $category = $this->categoryWithTranslation();
         $category->delete();
 
-        $this->actingAs($this->editor())
+        $this->actingAsTenant($editor)
              ->post(route('admin.categories.restore', $category->id))
              ->assertForbidden();
     }
@@ -197,9 +221,10 @@ class ProductCategoryTest extends TestCase
 
     public function test_admin_can_publish_category(): void
     {
+        $admin    = $this->admin();
         $category = $this->categoryWithTranslation();
 
-        $this->actingAs($this->admin())
+        $this->actingAsTenant($admin)
              ->post(route('admin.categories.publish', $category))
              ->assertRedirect();
 
@@ -211,9 +236,10 @@ class ProductCategoryTest extends TestCase
 
     public function test_owner_can_publish_category(): void
     {
+        $owner    = $this->owner();
         $category = $this->categoryWithTranslation();
 
-        $this->actingAs($this->owner())
+        $this->actingAsTenant($owner)
              ->post(route('admin.categories.publish', $category))
              ->assertRedirect();
 
@@ -225,18 +251,20 @@ class ProductCategoryTest extends TestCase
 
     public function test_editor_cannot_publish_category(): void
     {
+        $editor   = $this->editor();
         $category = $this->categoryWithTranslation();
 
-        $this->actingAs($this->editor())
+        $this->actingAsTenant($editor)
              ->post(route('admin.categories.publish', $category))
              ->assertForbidden();
     }
 
     public function test_admin_can_archive_category(): void
     {
+        $admin    = $this->admin();
         $category = $this->categoryWithTranslation(['status' => ContentStatus::Published]);
 
-        $this->actingAs($this->admin())
+        $this->actingAsTenant($admin)
              ->post(route('admin.categories.archive', $category))
              ->assertRedirect();
 
@@ -248,9 +276,10 @@ class ProductCategoryTest extends TestCase
 
     public function test_editor_cannot_archive_category(): void
     {
+        $editor   = $this->editor();
         $category = $this->categoryWithTranslation(['status' => ContentStatus::Published]);
 
-        $this->actingAs($this->editor())
+        $this->actingAsTenant($editor)
              ->post(route('admin.categories.archive', $category))
              ->assertForbidden();
     }

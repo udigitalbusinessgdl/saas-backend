@@ -10,6 +10,12 @@ class SiteSettingsApiTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->setupTenant();
+    }
+
     private function setSetting(string $key, mixed $value, bool $isPublic = true): void
     {
         SiteSetting::updateOrCreate(
@@ -26,7 +32,7 @@ class SiteSettingsApiTest extends TestCase
 
     public function test_api_returns_stable_structure_when_no_settings_exist(): void
     {
-        $this->getJson(route('api.v1.site-settings.index'))
+        $this->withTenantHeader()->getJson(route('api.v1.site-settings.index'))
              ->assertOk()
              ->assertJsonStructure([
                  'data' => [
@@ -41,7 +47,7 @@ class SiteSettingsApiTest extends TestCase
 
     public function test_api_returns_null_scalars_when_not_configured(): void
     {
-        $response = $this->getJson(route('api.v1.site-settings.index'))->assertOk();
+        $response = $this->withTenantHeader()->getJson(route('api.v1.site-settings.index'))->assertOk();
 
         $data = $response->json('data');
         $this->assertNull($data['phone']);
@@ -51,7 +57,7 @@ class SiteSettingsApiTest extends TestCase
 
     public function test_social_keys_are_null_when_not_configured(): void
     {
-        $response = $this->getJson(route('api.v1.site-settings.index'))->assertOk();
+        $response = $this->withTenantHeader()->getJson(route('api.v1.site-settings.index'))->assertOk();
 
         $social = $response->json('data.social');
         $this->assertNull($social['facebook']);
@@ -63,7 +69,7 @@ class SiteSettingsApiTest extends TestCase
 
     public function test_visibility_flags_default_to_true_when_not_configured(): void
     {
-        $response = $this->getJson(route('api.v1.site-settings.index'))->assertOk();
+        $response = $this->withTenantHeader()->getJson(route('api.v1.site-settings.index'))->assertOk();
 
         $flags = $response->json('data.visibility_flags');
         foreach (['phone', 'email', 'whatsapp', 'facebook', 'instagram', 'tiktok', 'youtube', 'x'] as $key) {
@@ -77,7 +83,7 @@ class SiteSettingsApiTest extends TestCase
     {
         $this->setSetting('contact.phone', '+525551234567');
 
-        $response = $this->getJson(route('api.v1.site-settings.index'))->assertOk();
+        $response = $this->withTenantHeader()->getJson(route('api.v1.site-settings.index'))->assertOk();
 
         $this->assertEquals('+525551234567', $response->json('data.phone'));
     }
@@ -86,7 +92,7 @@ class SiteSettingsApiTest extends TestCase
     {
         $this->setSetting('contact.email', 'hola@pastelerias.mx');
 
-        $response = $this->getJson(route('api.v1.site-settings.index'))->assertOk();
+        $response = $this->withTenantHeader()->getJson(route('api.v1.site-settings.index'))->assertOk();
 
         $this->assertEquals('hola@pastelerias.mx', $response->json('data.email'));
     }
@@ -95,7 +101,7 @@ class SiteSettingsApiTest extends TestCase
     {
         $this->setSetting('contact.whatsapp', '+525559876543');
 
-        $response = $this->getJson(route('api.v1.site-settings.index'))->assertOk();
+        $response = $this->withTenantHeader()->getJson(route('api.v1.site-settings.index'))->assertOk();
 
         $this->assertEquals('+525559876543', $response->json('data.whatsapp'));
     }
@@ -104,7 +110,7 @@ class SiteSettingsApiTest extends TestCase
     {
         $this->setSetting('social.links', ['facebook' => 'https://fb.com/test', 'instagram' => null]);
 
-        $response = $this->getJson(route('api.v1.site-settings.index'))->assertOk();
+        $response = $this->withTenantHeader()->getJson(route('api.v1.site-settings.index'))->assertOk();
 
         $social = $response->json('data.social');
         $this->assertEquals('https://fb.com/test', $social['facebook']);
@@ -127,7 +133,7 @@ class SiteSettingsApiTest extends TestCase
             'x'         => false,
         ]);
 
-        $response = $this->getJson(route('api.v1.site-settings.index'))->assertOk();
+        $response = $this->withTenantHeader()->getJson(route('api.v1.site-settings.index'))->assertOk();
 
         $flags = $response->json('data.visibility_flags');
         $this->assertTrue($flags['phone']);
@@ -144,7 +150,7 @@ class SiteSettingsApiTest extends TestCase
     {
         $this->setSetting('contact.phone', '+525551234567', isPublic: false);
 
-        $response = $this->getJson(route('api.v1.site-settings.index'))->assertOk();
+        $response = $this->withTenantHeader()->getJson(route('api.v1.site-settings.index'))->assertOk();
 
         $this->assertNull($response->json('data.phone'));
     }

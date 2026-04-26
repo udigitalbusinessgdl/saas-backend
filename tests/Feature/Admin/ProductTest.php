@@ -13,37 +13,28 @@ class ProductTest extends TestCase
 {
     use RefreshDatabase;
 
-    // ─── Helpers ─────────────────────────────────────────────────────────────
+    private function admin(): User  { return $this->tenantUser('admin'); }
+    private function owner(): User  { return $this->tenantUser('owner'); }
+    private function editor(): User { return $this->tenantUser('editor'); }
 
-    private function admin(): User
+    private function actingAsTenant(User $user): self
     {
-        return User::factory()->admin()->create();
-    }
-
-    private function owner(): User
-    {
-        return User::factory()->owner()->create();
-    }
-
-    private function editor(): User
-    {
-        return User::factory()->editor()->create();
+        return $this->withSession(['tenant_id' => $this->tenant->id])->actingAs($user);
     }
 
     private function productWithTranslation(array $overrides = []): Product
     {
+        $this->setupTenant();
         return Product::factory()
             ->withTranslation('Pastel de chocolate')
             ->create($overrides);
     }
 
-    // ─── Index ────────────────────────────────────────────────────────────────
-
     public function test_admin_can_list_products(): void
     {
         $this->productWithTranslation();
 
-        $this->actingAs($this->admin())
+        $this->actingAsTenant($this->admin())
              ->get(route('admin.products.index'))
              ->assertOk()
              ->assertSee('Productos');
@@ -51,7 +42,7 @@ class ProductTest extends TestCase
 
     public function test_editor_can_list_products(): void
     {
-        $this->actingAs($this->editor())
+        $this->actingAsTenant($this->editor())
              ->get(route('admin.products.index'))
              ->assertOk();
     }
@@ -62,18 +53,16 @@ class ProductTest extends TestCase
              ->assertRedirect(route('admin.login'));
     }
 
-    // ─── Create / Store ───────────────────────────────────────────────────────
-
     public function test_admin_can_view_create_form(): void
     {
-        $this->actingAs($this->admin())
+        $this->actingAsTenant($this->admin())
              ->get(route('admin.products.create'))
              ->assertOk();
     }
 
     public function test_admin_can_store_product(): void
     {
-        $this->actingAs($this->admin())
+        $this->actingAsTenant($this->admin())
              ->post(route('admin.products.store'), [
                  'name'        => 'Pastel de Tres Leches',
                  'description' => 'El clásico de siempre.',
@@ -91,7 +80,7 @@ class ProductTest extends TestCase
 
     public function test_store_fails_without_name(): void
     {
-        $this->actingAs($this->admin())
+        $this->actingAsTenant($this->admin())
              ->post(route('admin.products.store'), [])
              ->assertStatus(302)
              ->assertSessionHasErrors('name');
@@ -99,7 +88,7 @@ class ProductTest extends TestCase
 
     public function test_store_fails_with_invalid_price(): void
     {
-        $this->actingAs($this->admin())
+        $this->actingAsTenant($this->admin())
              ->post(route('admin.products.store'), [
                  'name'  => 'Válido',
                  'price' => -100,
@@ -109,7 +98,7 @@ class ProductTest extends TestCase
 
     public function test_store_fails_with_invalid_category(): void
     {
-        $this->actingAs($this->admin())
+        $this->actingAsTenant($this->admin())
              ->post(route('admin.products.store'), [
                  'name'                => 'Válido',
                  'product_category_id' => 99999,
@@ -119,11 +108,12 @@ class ProductTest extends TestCase
 
     public function test_product_can_be_assigned_to_category(): void
     {
+        $admin    = $this->admin();
         $category = ProductCategory::factory()
             ->withTranslation('Pasteles')
             ->create();
 
-        $this->actingAs($this->admin())
+        $this->actingAsTenant($admin)
              ->post(route('admin.products.store'), [
                  'name'                => 'Pastel con categoría',
                  'product_category_id' => $category->id,
@@ -140,20 +130,18 @@ class ProductTest extends TestCase
         $this->productWithTranslation();
         Product::first()->update(['slug' => 'pastel-de-chocolate']);
 
-        $this->actingAs($this->admin())
+        $this->actingAsTenant($this->admin())
              ->post(route('admin.products.store'), ['name' => 'Pastel de Chocolate'])
              ->assertRedirect(route('admin.products.index'));
 
         $this->assertDatabaseHas('products', ['slug' => 'pastel-de-chocolate-1']);
     }
 
-    // ─── Edit / Update ────────────────────────────────────────────────────────
-
     public function test_admin_can_view_edit_form(): void
     {
         $product = $this->productWithTranslation();
 
-        $this->actingAs($this->admin())
+        $this->actingAsTenant($this->admin())
              ->get(route('admin.products.edit', $product))
              ->assertOk();
     }
@@ -162,7 +150,7 @@ class ProductTest extends TestCase
     {
         $product = $this->productWithTranslation();
 
-        $this->actingAs($this->admin())
+        $this->actingAsTenant($this->admin())
              ->put(route('admin.products.update', $product), [
                  'name'  => 'Pastel de vainilla',
                  'price' => 450.00,
@@ -179,18 +167,16 @@ class ProductTest extends TestCase
     {
         $product = $this->productWithTranslation();
 
-        $this->actingAs($this->admin())
+        $this->actingAsTenant($this->admin())
              ->put(route('admin.products.update', $product), ['name' => ''])
              ->assertSessionHasErrors('name');
     }
-
-    // ─── Delete / Restore ─────────────────────────────────────────────────────
 
     public function test_admin_can_soft_delete_product(): void
     {
         $product = $this->productWithTranslation();
 
-        $this->actingAs($this->admin())
+        $this->actingAsTenant($this->admin())
              ->delete(route('admin.products.destroy', $product))
              ->assertRedirect(route('admin.products.index'));
 
@@ -202,7 +188,7 @@ class ProductTest extends TestCase
         $product = $this->productWithTranslation();
         $product->delete();
 
-        $this->actingAs($this->admin())
+        $this->actingAsTenant($this->admin())
              ->post(route('admin.products.restore', $product->id))
              ->assertRedirect(route('admin.products.index'));
 
@@ -218,18 +204,16 @@ class ProductTest extends TestCase
         $product = $this->productWithTranslation();
         $product->delete();
 
-        $this->actingAs($this->editor())
+        $this->actingAsTenant($this->editor())
              ->post(route('admin.products.restore', $product->id))
              ->assertForbidden();
     }
-
-    // ─── Publish / Archive ────────────────────────────────────────────────────
 
     public function test_admin_can_publish_product(): void
     {
         $product = $this->productWithTranslation();
 
-        $this->actingAs($this->admin())
+        $this->actingAsTenant($this->admin())
              ->post(route('admin.products.publish', $product))
              ->assertRedirect();
 
@@ -243,7 +227,7 @@ class ProductTest extends TestCase
     {
         $product = $this->productWithTranslation();
 
-        $this->actingAs($this->owner())
+        $this->actingAsTenant($this->owner())
              ->post(route('admin.products.publish', $product))
              ->assertRedirect();
 
@@ -257,7 +241,7 @@ class ProductTest extends TestCase
     {
         $product = $this->productWithTranslation();
 
-        $this->actingAs($this->editor())
+        $this->actingAsTenant($this->editor())
              ->post(route('admin.products.publish', $product))
              ->assertForbidden();
     }
@@ -266,7 +250,7 @@ class ProductTest extends TestCase
     {
         $product = $this->productWithTranslation(['status' => ContentStatus::Published]);
 
-        $this->actingAs($this->admin())
+        $this->actingAsTenant($this->admin())
              ->post(route('admin.products.archive', $product))
              ->assertRedirect();
 
@@ -280,7 +264,7 @@ class ProductTest extends TestCase
     {
         $product = $this->productWithTranslation(['status' => ContentStatus::Published]);
 
-        $this->actingAs($this->editor())
+        $this->actingAsTenant($this->editor())
              ->post(route('admin.products.archive', $product))
              ->assertForbidden();
     }
@@ -291,7 +275,7 @@ class ProductTest extends TestCase
 
         $this->assertNull($product->published_at);
 
-        $this->actingAs($this->admin())
+        $this->actingAsTenant($this->admin())
              ->post(route('admin.products.publish', $product));
 
         $this->assertNotNull($product->fresh()->published_at);

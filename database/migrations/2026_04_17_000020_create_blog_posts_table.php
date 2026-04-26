@@ -21,7 +21,8 @@ return new class extends Migration
     {
         Schema::create('blog_posts', function (Blueprint $table): void {
             $table->id();
-            $table->string('slug', 200)->unique();
+            $table->foreignId('tenant_id')->constrained('tenants')->cascadeOnDelete();
+            $table->string('slug', 200);
             $table->string('status', 20)->default('draft');
             $table->timestamp('published_at')->nullable();
             $table->foreignId('author_id')->nullable()
@@ -35,6 +36,7 @@ return new class extends Migration
             $table->timestamps();
 
             $table->index(['status', 'deleted_at', 'published_at'], 'blog_posts_listing_idx');
+            $table->unique(['tenant_id', 'slug'], 'blog_posts_tenant_slug_unique');
         });
 
         Schema::create('blog_post_translations', function (Blueprint $table): void {

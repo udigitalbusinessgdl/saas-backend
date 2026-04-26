@@ -26,7 +26,8 @@ return new class extends Migration
     {
         Schema::create('site_settings', function (Blueprint $table): void {
             $table->id();
-            $table->string('key', 100)->unique();
+            $table->foreignId('tenant_id')->constrained('tenants')->cascadeOnDelete();
+            $table->string('key', 100);
             $table->string('group', 50)->default('general');  // branding|social|seo|contact|general
             $table->json('value')->nullable();
             $table->boolean('is_public')->default(false);     // ¿exponer en API pública?
@@ -35,6 +36,7 @@ return new class extends Migration
             $table->timestamps();
 
             $table->index(['group', 'is_public'], 'site_settings_group_idx');
+            $table->unique(['tenant_id', 'key'], 'site_settings_tenant_key_unique');
         });
     }
 

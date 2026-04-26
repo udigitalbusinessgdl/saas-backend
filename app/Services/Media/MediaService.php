@@ -80,6 +80,11 @@ class MediaService
     /**
      * Asocia un media asset a un modelo mediable.
      * No duplica si la combinación (asset, mediable, collection) ya existe.
+     *
+     * `tenant_id` se incluye explícitamente en el pivot porque
+     * `belongsToMany::syncWithoutDetaching` usa un INSERT raw vía Query Builder
+     * que no dispara el observer de BelongsToTenant. El `tenant_id` se toma del
+     * mediable (que ya está scopeado), garantizando consistencia.
      */
     public function attach(
         MediaAsset $asset,
@@ -89,6 +94,7 @@ class MediaService
     ): void {
         $mediable->media()->syncWithoutDetaching([
             $asset->id => [
+                'tenant_id'  => $mediable->tenant_id,
                 'collection' => $collection,
                 'sort_order' => $sortOrder,
             ],

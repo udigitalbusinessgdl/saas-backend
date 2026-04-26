@@ -20,7 +20,8 @@ return new class extends Migration
     {
         Schema::create('videos', function (Blueprint $table): void {
             $table->id();
-            $table->string('slug', 160)->unique();
+            $table->foreignId('tenant_id')->constrained('tenants')->cascadeOnDelete();
+            $table->string('slug', 160);
             $table->string('provider', 20)->default('youtube');   // youtube|vimeo|r2
             $table->string('provider_id', 300);
             $table->foreignId('thumbnail_media_id')->nullable()
@@ -36,6 +37,7 @@ return new class extends Migration
             $table->timestamps();
 
             $table->index(['status', 'deleted_at', 'sort_order'], 'videos_listing_idx');
+            $table->unique(['tenant_id', 'slug'], 'videos_tenant_slug_unique');
         });
 
         Schema::create('video_translations', function (Blueprint $table): void {

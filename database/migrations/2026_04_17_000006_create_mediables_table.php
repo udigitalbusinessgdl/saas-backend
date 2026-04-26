@@ -10,6 +10,7 @@ return new class extends Migration
     {
         Schema::create('mediables', function (Blueprint $table): void {
             $table->id();
+            $table->foreignId('tenant_id')->constrained('tenants')->cascadeOnDelete();
             $table->foreignId('media_asset_id')->constrained('media_assets')->cascadeOnDelete();
             $table->morphs('mediable');                     // mediable_id + mediable_type
             $table->string('collection', 50)->default('default');

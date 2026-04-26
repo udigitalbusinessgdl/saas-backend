@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -11,7 +12,7 @@ use Illuminate\Support\Facades\Storage;
 
 class MediaAsset extends Model
 {
-    use HasFactory, SoftDeletes;
+    use BelongsToTenant, HasFactory, SoftDeletes;
 
     protected $fillable = [
         'disk',
@@ -43,8 +44,18 @@ class MediaAsset extends Model
     {
         if ($this->disk === 'r2') {
             $baseUrl = rtrim((string) config('filesystems.disks.r2.url'), '/');
-            $prefix = trim((string) config('filesystems.disks.r2.public_prefix', ''), '/');
+            $publicPrefix = trim((string) config('filesystems.disks.r2.public_prefix', ''), '/');
+            $root = trim((string) config('filesystems.disks.r2.root', ''), '/');
             $path = ltrim($this->path, '/');
+
+            // Prefijo del URL público:
+            //   1. R2_PUBLIC_PREFIX (override explícito, ej. CDN con path distinto al bucket)
+            //   2. R2_ROOT (lo que Flysystem antepuso al guardar el archivo)
+            //
+            // Sin esta caída, el bug clásico: archivo guardado en
+            // pub-X.r2.dev/clients/foo/media/img.jpg pero URL apuntaba a
+            // pub-X.r2.dev/media/img.jpg → 404.
+            $prefix = $publicPrefix !== '' ? $publicPrefix : $root;
 
             if ($prefix !== '') {
                 $path = $prefix.'/'.$path;

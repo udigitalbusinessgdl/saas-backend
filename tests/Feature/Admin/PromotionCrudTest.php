@@ -16,17 +16,22 @@ class PromotionCrudTest extends TestCase
 
     private function admin(): User
     {
-        return User::factory()->admin()->create();
+        return $this->tenantUser('admin');
     }
 
     private function owner(): User
     {
-        return User::factory()->owner()->create();
+        return $this->tenantUser('owner');
     }
 
     private function editor(): User
     {
-        return User::factory()->editor()->create();
+        return $this->tenantUser('editor');
+    }
+
+    private function actingAsTenant(User $user): self
+    {
+        return $this->session(['tenant_id' => $this->tenant->id])->actingAs($user);
     }
 
     private function makePromotion(array $overrides = []): Promotion
@@ -54,8 +59,9 @@ class PromotionCrudTest extends TestCase
     public function test_admin_can_list_promotions(): void
     {
         $this->makePromotion();
+        $admin = $this->admin();
 
-        $this->actingAs($this->admin())
+        $this->actingAsTenant($admin)
              ->get(route('admin.promotions.index'))
              ->assertOk()
              ->assertSee('Promociones');
@@ -71,7 +77,9 @@ class PromotionCrudTest extends TestCase
 
     public function test_admin_can_view_create_form(): void
     {
-        $this->actingAs($this->admin())
+        $admin = $this->admin();
+
+        $this->actingAsTenant($admin)
              ->get(route('admin.promotions.create'))
              ->assertOk();
     }
@@ -80,7 +88,7 @@ class PromotionCrudTest extends TestCase
     {
         $admin = $this->admin();
 
-        $this->actingAs($admin)
+        $this->actingAsTenant($admin)
              ->post(route('admin.promotions.store'), [
                  'title'    => 'Oferta de Temporada',
                  'priority' => 10,
@@ -96,7 +104,9 @@ class PromotionCrudTest extends TestCase
 
     public function test_store_fails_without_title(): void
     {
-        $this->actingAs($this->admin())
+        $admin = $this->admin();
+
+        $this->actingAsTenant($admin)
              ->post(route('admin.promotions.store'), [])
              ->assertStatus(302)
              ->assertSessionHasErrors('title');
@@ -104,7 +114,9 @@ class PromotionCrudTest extends TestCase
 
     public function test_store_fails_with_invalid_window(): void
     {
-        $this->actingAs($this->admin())
+        $admin = $this->admin();
+
+        $this->actingAsTenant($admin)
              ->post(route('admin.promotions.store'), [
                  'title'    => 'Promo inválida',
                  'start_at' => '2026-05-01 00:00:00',
@@ -118,7 +130,7 @@ class PromotionCrudTest extends TestCase
     {
         $admin = $this->admin();
 
-        $this->actingAs($admin)
+        $this->actingAsTenant($admin)
              ->post(route('admin.promotions.store'), [
                  'title' => 'Promo con auditoría',
              ]);
@@ -135,8 +147,9 @@ class PromotionCrudTest extends TestCase
     public function test_admin_can_view_edit_form(): void
     {
         $promotion = $this->makePromotion();
+        $admin     = $this->admin();
 
-        $this->actingAs($this->admin())
+        $this->actingAsTenant($admin)
              ->get(route('admin.promotions.edit', $promotion))
              ->assertOk();
     }
@@ -146,7 +159,7 @@ class PromotionCrudTest extends TestCase
         $promotion = $this->makePromotion();
         $admin     = $this->admin();
 
-        $this->actingAs($admin)
+        $this->actingAsTenant($admin)
              ->put(route('admin.promotions.update', $promotion), [
                  'title'    => 'Título actualizado',
                  'priority' => 50,
@@ -168,8 +181,9 @@ class PromotionCrudTest extends TestCase
     public function test_soft_delete_excludes_from_normal_queries(): void
     {
         $promotion = $this->makePromotion();
+        $admin     = $this->admin();
 
-        $this->actingAs($this->admin())
+        $this->actingAsTenant($admin)
              ->delete(route('admin.promotions.destroy', $promotion))
              ->assertRedirect(route('admin.promotions.index'));
 
@@ -182,8 +196,9 @@ class PromotionCrudTest extends TestCase
     {
         $promotion = $this->makePromotion();
         $promotion->delete();
+        $admin = $this->admin();
 
-        $this->actingAs($this->admin())
+        $this->actingAsTenant($admin)
              ->post(route('admin.promotions.restore', $promotion->id))
              ->assertRedirect(route('admin.promotions.index'));
 
@@ -198,8 +213,9 @@ class PromotionCrudTest extends TestCase
     {
         $promotion = $this->makePromotion();
         $promotion->delete();
+        $editor = $this->editor();
 
-        $this->actingAs($this->editor())
+        $this->actingAsTenant($editor)
              ->post(route('admin.promotions.restore', $promotion->id))
              ->assertForbidden();
     }
@@ -209,8 +225,9 @@ class PromotionCrudTest extends TestCase
     public function test_admin_can_publish_promotion(): void
     {
         $promotion = $this->makePromotion();
+        $admin     = $this->admin();
 
-        $this->actingAs($this->admin())
+        $this->actingAsTenant($admin)
              ->post(route('admin.promotions.publish', $promotion))
              ->assertRedirect();
 
@@ -224,8 +241,9 @@ class PromotionCrudTest extends TestCase
     public function test_owner_can_publish_promotion(): void
     {
         $promotion = $this->makePromotion();
+        $owner     = $this->owner();
 
-        $this->actingAs($this->owner())
+        $this->actingAsTenant($owner)
              ->post(route('admin.promotions.publish', $promotion))
              ->assertRedirect();
 
@@ -238,8 +256,9 @@ class PromotionCrudTest extends TestCase
     public function test_editor_cannot_publish_promotion(): void
     {
         $promotion = $this->makePromotion();
+        $editor    = $this->editor();
 
-        $this->actingAs($this->editor())
+        $this->actingAsTenant($editor)
              ->post(route('admin.promotions.publish', $promotion))
              ->assertForbidden();
     }
@@ -247,8 +266,9 @@ class PromotionCrudTest extends TestCase
     public function test_admin_can_archive_promotion(): void
     {
         $promotion = $this->makePromotion(['status' => ContentStatus::Published]);
+        $admin     = $this->admin();
 
-        $this->actingAs($this->admin())
+        $this->actingAsTenant($admin)
              ->post(route('admin.promotions.archive', $promotion))
              ->assertRedirect();
 
@@ -261,8 +281,9 @@ class PromotionCrudTest extends TestCase
     public function test_editor_cannot_archive_promotion(): void
     {
         $promotion = $this->makePromotion(['status' => ContentStatus::Published]);
+        $editor    = $this->editor();
 
-        $this->actingAs($this->editor())
+        $this->actingAsTenant($editor)
              ->post(route('admin.promotions.archive', $promotion))
              ->assertForbidden();
     }

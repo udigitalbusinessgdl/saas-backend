@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\Admin\AuthController;
+use App\Http\Controllers\Admin\BlogPostController;
+use App\Http\Controllers\Admin\CollaboratorController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\GalleryController;
 use App\Http\Controllers\Admin\LocationController;
@@ -9,11 +11,27 @@ use App\Http\Controllers\Admin\ProductCategoryController;
 use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\ProductMediaController;
 use App\Http\Controllers\Admin\ProductPriceController;
+use App\Http\Controllers\Admin\ProfileController as AdminProfileController;
 use App\Http\Controllers\Admin\PromotionController;
 use App\Http\Controllers\Admin\SiteSettingController;
+use App\Http\Controllers\Admin\TestimonialController;
+use App\Http\Controllers\Admin\UserController as AdminUserController;
+use App\Http\Controllers\SuperAdmin\DashboardController as SuperAdminDashboardController;
+use App\Http\Controllers\SuperAdmin\ImpersonationController;
+use App\Http\Controllers\SuperAdmin\ProfileController as SuperAdminProfileController;
+use App\Http\Controllers\SuperAdmin\TenantController as SuperAdminTenantController;
+use App\Http\Controllers\SuperAdmin\UserController as SuperAdminUserController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', fn () => redirect()->route('admin.dashboard'));
+Route::get('/', function () {
+    if (! auth()->check()) {
+        return redirect()->route('admin.login');
+    }
+
+    return auth()->user()->isSuperAdmin()
+        ? redirect()->route('super-admin.dashboard')
+        : redirect()->route('admin.dashboard');
+});
 
 Route::prefix('admin')->name('admin.')->group(function (): void {
 
@@ -23,9 +41,14 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::post('login', [AuthController::class, 'login'])->name('login.post');
     });
 
-    // ── Panel protegido (autenticados) ────────────────────────────────────────
+    // ── Logout (autenticado, sin tenant context — debe poder salir aunque
+    //    su tenant esté caído) ───────────────────────────────────────────────
     Route::middleware('auth')->group(function (): void {
         Route::post('logout', [AuthController::class, 'logout'])->name('logout');
+    });
+
+    // ── Panel protegido (autenticados + tenant resuelto) ──────────────────────
+    Route::middleware(['auth', 'tenant.session', 'tenant.belongs'])->group(function (): void {
 
         // Dashboard
         Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
@@ -141,8 +164,114 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::patch('galleries/{gallery}/items/{item}', [GalleryController::class, 'updateItemCaption'])
              ->name('galleries.items.update');
 
-        // Configuración de la página
+        // Configuración de la página (parte del grupo "Portal" en sidebar)
         Route::get('settings', [SiteSettingController::class, 'edit'])->name('settings.edit');
         Route::put('settings', [SiteSettingController::class, 'update'])->name('settings.update');
+
+        // ── Portal — Blog ────────────────────────────────────────────────────
+        Route::resource('blog-posts', BlogPostController::class)
+             ->except(['show'])
+             ->parameters(['blog-posts' => 'blogPost']);
+
+        Route::post('blog-posts/{blogPost}/publish', [BlogPostController::class, 'publish'])
+             ->name('blog-posts.publish');
+
+        Route::post('blog-posts/{blogPost}/archive', [BlogPostController::class, 'archive'])
+             ->name('blog-posts.archive');
+
+        Route::post('blog-posts/{id}/restore', [BlogPostController::class, 'restore'])
+             ->name('blog-posts.restore')
+             ->whereNumber('id');
+
+        // ── Portal — Testimonios ─────────────────────────────────────────────
+        Route::resource('testimonials', TestimonialController::class)
+             ->except(['show']);
+
+        Route::post('testimonials/{testimonial}/publish', [TestimonialController::class, 'publish'])
+             ->name('testimonials.publish');
+
+        Route::post('testimonials/{testimonial}/archive', [TestimonialController::class, 'archive'])
+             ->name('testimonials.archive');
+
+        Route::post('testimonials/{id}/restore', [TestimonialController::class, 'restore'])
+             ->name('testimonials.restore')
+             ->whereNumber('id');
+
+        // ── Portal — Colaboradores ───────────────────────────────────────────
+        Route::resource('collaborators', CollaboratorController::class)
+             ->except(['show']);
+
+        Route::post('collaborators/{collaborator}/publish', [CollaboratorController::class, 'publish'])
+             ->name('collaborators.publish');
+
+        Route::post('collaborators/{collaborator}/archive', [CollaboratorController::class, 'archive'])
+             ->name('collaborators.archive');
+
+        Route::post('collaborators/{id}/restore', [CollaboratorController::class, 'restore'])
+             ->name('collaborators.restore')
+             ->whereNumber('id');
+
+        // ── Usuarios del tenant (solo owner/admin) ──────────────────────────
+        Route::get('users',                          [AdminUserController::class, 'index'])->name('users.index');
+        Route::get('users/create',                   [AdminUserController::class, 'create'])->name('users.create');
+        Route::post('users',                         [AdminUserController::class, 'store'])->name('users.store');
+        Route::get('users/{user}/edit',              [AdminUserController::class, 'edit'])->name('users.edit');
+        Route::put('users/{user}',                   [AdminUserController::class, 'update'])->name('users.update');
+        Route::delete('users/{user}',                [AdminUserController::class, 'destroy'])->name('users.destroy');
+        Route::get('users/{user}/credentials',       [AdminUserController::class, 'showCredentials'])->name('users.credentials');
+        Route::get('users/{user}/reset-password',    [AdminUserController::class, 'resetPasswordForm'])->name('users.reset-password.form');
+        Route::post('users/{user}/reset-password',   [AdminUserController::class, 'resetPassword'])->name('users.reset-password');
+
+        // ── Perfil propio (cualquier user autenticado del tenant) ───────────
+        Route::get('profile',           [AdminProfileController::class, 'edit'])->name('profile.edit');
+        Route::put('profile',           [AdminProfileController::class, 'update'])->name('profile.update');
+        Route::put('profile/password',  [AdminProfileController::class, 'updatePassword'])->name('profile.password');
     });
 });
+
+// ── Super-admin (Udigital, cross-tenant) ──────────────────────────────────────
+Route::prefix('super-admin')
+    ->name('super-admin.')
+    ->middleware(['auth', 'super-admin'])
+    ->group(function (): void {
+
+        Route::get('dashboard', [SuperAdminDashboardController::class, 'index'])->name('dashboard');
+
+        Route::get('tenants', [SuperAdminTenantController::class, 'index'])->name('tenants.index');
+        Route::get('tenants/create', [SuperAdminTenantController::class, 'create'])->name('tenants.create');
+        Route::post('tenants', [SuperAdminTenantController::class, 'store'])->name('tenants.store');
+        Route::get('tenants/{tenant}/credentials', [SuperAdminTenantController::class, 'showCredentials'])->name('tenants.credentials');
+        Route::get('tenants/{tenant}/edit', [SuperAdminTenantController::class, 'edit'])->name('tenants.edit');
+        Route::put('tenants/{tenant}', [SuperAdminTenantController::class, 'update'])->name('tenants.update');
+        Route::post('tenants/{tenant}/suspend', [SuperAdminTenantController::class, 'suspend'])->name('tenants.suspend');
+        Route::post('tenants/{tenant}/activate', [SuperAdminTenantController::class, 'activate'])->name('tenants.activate');
+        Route::delete('tenants/{tenant}', [SuperAdminTenantController::class, 'destroy'])->name('tenants.destroy');
+        Route::post('tenants/{id}/restore', [SuperAdminTenantController::class, 'restore'])
+            ->name('tenants.restore')
+            ->whereNumber('id');
+
+        Route::post('tenants/{tenant}/impersonate', [ImpersonationController::class, 'enter'])
+            ->name('impersonation.enter');
+        Route::post('impersonation/exit', [ImpersonationController::class, 'exit'])
+            ->name('impersonation.exit');
+
+        // ── Super-admins (cross-tenant users con bypass total) ──────────────
+        Route::get('users',                          [SuperAdminUserController::class, 'index'])->name('users.index');
+        Route::get('users/create',                   [SuperAdminUserController::class, 'create'])->name('users.create');
+        Route::post('users',                         [SuperAdminUserController::class, 'store'])->name('users.store');
+        Route::get('users/{user}/edit',              [SuperAdminUserController::class, 'edit'])->name('users.edit');
+        Route::put('users/{user}',                   [SuperAdminUserController::class, 'update'])->name('users.update');
+        Route::delete('users/{user}',                [SuperAdminUserController::class, 'destroy'])->name('users.destroy');
+        Route::post('users/{id}/restore',            [SuperAdminUserController::class, 'restore'])
+            ->name('users.restore')->whereNumber('id');
+        Route::delete('users/{id}/force',            [SuperAdminUserController::class, 'forceDelete'])
+            ->name('users.force-delete')->whereNumber('id');
+        Route::get('users/{user}/credentials',       [SuperAdminUserController::class, 'showCredentials'])->name('users.credentials');
+        Route::get('users/{user}/reset-password',    [SuperAdminUserController::class, 'resetPasswordForm'])->name('users.reset-password.form');
+        Route::post('users/{user}/reset-password',   [SuperAdminUserController::class, 'resetPassword'])->name('users.reset-password');
+
+        // ── Perfil del super-admin ──────────────────────────────────────────
+        Route::get('profile',          [SuperAdminProfileController::class, 'edit'])->name('profile.edit');
+        Route::put('profile',          [SuperAdminProfileController::class, 'update'])->name('profile.update');
+        Route::put('profile/password', [SuperAdminProfileController::class, 'updatePassword'])->name('profile.password');
+    });

@@ -14,11 +14,13 @@ class CategoryApiTest extends TestCase
 
     private function admin(): User
     {
-        return User::factory()->admin()->create();
+        return $this->tenantUser('admin');
     }
 
     private function makeCategory(array $overrides = []): ProductCategory
     {
+        $this->setupTenant();
+
         $category = ProductCategory::factory()
             ->published()
             ->withTranslation($overrides['name'] ?? 'Categoría Test')
@@ -37,29 +39,31 @@ class CategoryApiTest extends TestCase
     {
         $this->makeCategory();
 
-        $this->getJson(route('api.v1.categories.index'))
+        $this->withTenantHeader()->getJson(route('api.v1.categories.index'))
              ->assertOk()
              ->assertJsonCount(1, 'data');
     }
 
     public function test_api_excludes_draft_categories(): void
     {
+        $this->setupTenant();
         ProductCategory::factory()
             ->withTranslation()
             ->create(['status' => ContentStatus::Draft, 'slug' => 'draft-cat']);
 
-        $this->getJson(route('api.v1.categories.index'))
+        $this->withTenantHeader()->getJson(route('api.v1.categories.index'))
              ->assertOk()
              ->assertJsonCount(0, 'data');
     }
 
     public function test_api_excludes_archived_categories(): void
     {
+        $this->setupTenant();
         ProductCategory::factory()
             ->withTranslation()
             ->create(['status' => ContentStatus::Archived, 'slug' => 'arch-cat']);
 
-        $this->getJson(route('api.v1.categories.index'))
+        $this->withTenantHeader()->getJson(route('api.v1.categories.index'))
              ->assertOk()
              ->assertJsonCount(0, 'data');
     }
@@ -69,7 +73,7 @@ class CategoryApiTest extends TestCase
         $category = $this->makeCategory();
         $category->delete();
 
-        $this->getJson(route('api.v1.categories.index'))
+        $this->withTenantHeader()->getJson(route('api.v1.categories.index'))
              ->assertOk()
              ->assertJsonCount(0, 'data');
     }
@@ -79,9 +83,10 @@ class CategoryApiTest extends TestCase
     public function test_api_excludes_published_categories_without_translation(): void
     {
         // A category published but with no ES translation must not appear in the API.
+        $this->setupTenant();
         ProductCategory::factory()->published()->create(['slug' => 'no-translation']);
 
-        $this->getJson(route('api.v1.categories.index'))
+        $this->withTenantHeader()->getJson(route('api.v1.categories.index'))
              ->assertOk()
              ->assertJsonCount(0, 'data');
     }
@@ -90,7 +95,7 @@ class CategoryApiTest extends TestCase
     {
         $this->makeCategory(['name' => 'Pasteles Especiales']);
 
-        $response = $this->getJson(route('api.v1.categories.index'))->assertOk();
+        $response = $this->withTenantHeader()->getJson(route('api.v1.categories.index'))->assertOk();
 
         foreach ($response->json('data') as $cat) {
             $this->assertNotNull($cat['name'], "Category {$cat['slug']} returned null name");
@@ -105,7 +110,7 @@ class CategoryApiTest extends TestCase
         $this->makeCategory(['slug' => 'cat-b', 'sort_order' => 10, 'name' => 'B']);
         $this->makeCategory(['slug' => 'cat-a', 'sort_order' => 1, 'name' => 'A']);
 
-        $response = $this->getJson(route('api.v1.categories.index'))->assertOk();
+        $response = $this->withTenantHeader()->getJson(route('api.v1.categories.index'))->assertOk();
 
         $data = $response->json('data');
         $this->assertCount(2, $data);
@@ -119,7 +124,7 @@ class CategoryApiTest extends TestCase
     {
         $this->makeCategory(['name' => 'Tortas']);
 
-        $this->getJson(route('api.v1.categories.index'))
+        $this->withTenantHeader()->getJson(route('api.v1.categories.index'))
              ->assertOk()
              ->assertJsonStructure([
                  'data' => [
@@ -138,7 +143,7 @@ class CategoryApiTest extends TestCase
     {
         $this->makeCategory(['name' => 'Postres']);
 
-        $response = $this->getJson(route('api.v1.categories.index'))->assertOk();
+        $response = $this->withTenantHeader()->getJson(route('api.v1.categories.index'))->assertOk();
 
         $this->assertNotNull($response->json('data.0.name'));
         $this->assertEquals('Postres', $response->json('data.0.name'));

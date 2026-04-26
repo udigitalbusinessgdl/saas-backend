@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UploadMediaRequest;
 use App\Models\MediaAsset;
+use App\Services\Media\MediaConstraints;
 use App\Services\Media\MediaService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
@@ -23,14 +24,28 @@ class MediaController extends Controller
             ->latest()
             ->paginate(24);
 
-        return view('admin.media.index', compact('assets'));
+        $usage = [
+            'count'     => MediaConstraints::tenantMediaCount(),
+            'cap'       => MediaConstraints::MAX_TENANT_MEDIA_ASSETS,
+            'remaining' => MediaConstraints::tenantRemainingSlots(),
+            'reached'   => MediaConstraints::tenantHasReachedCap(),
+        ];
+
+        return view('admin.media.index', compact('assets', 'usage'));
     }
 
     public function create(): View
     {
         $this->authorize('create', MediaAsset::class);
 
-        return view('admin.media.create');
+        $usage = [
+            'count'     => MediaConstraints::tenantMediaCount(),
+            'cap'       => MediaConstraints::MAX_TENANT_MEDIA_ASSETS,
+            'remaining' => MediaConstraints::tenantRemainingSlots(),
+            'reached'   => MediaConstraints::tenantHasReachedCap(),
+        ];
+
+        return view('admin.media.create', compact('usage'));
     }
 
     public function store(UploadMediaRequest $request): RedirectResponse

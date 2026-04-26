@@ -11,12 +11,15 @@ return new class extends Migration
     {
         Schema::create('product_categories', function (Blueprint $table): void {
             $table->id();
-            $table->string('slug', 120)->unique();
+            $table->foreignId('tenant_id')->constrained('tenants')->cascadeOnDelete();
+            $table->string('slug', 120);
             $table->enum('status', ContentStatus::values())->default(ContentStatus::Draft->value);
             $table->unsignedSmallInteger('sort_order')->default(0);
             $table->timestamp('published_at')->nullable();
             $table->softDeletes();
             $table->timestamps();
+
+            $table->unique(['tenant_id', 'slug'], 'product_categories_tenant_slug_unique');
         });
 
         Schema::create('product_category_translations', function (Blueprint $table): void {
@@ -29,7 +32,7 @@ return new class extends Migration
             $table->text('description')->nullable();
             $table->timestamps();
 
-            $table->unique(['product_category_id', 'lang_code']);
+            $table->unique(['product_category_id', 'lang_code'], 'pct_lang_unique');
         });
     }
 

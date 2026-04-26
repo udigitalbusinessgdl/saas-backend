@@ -1,16 +1,19 @@
 <?php
 
 /**
- * Conversión de ENUM a VARCHAR en columnas de status y role.
+ * Conversión de ENUM a VARCHAR en columnas de status.
  *
  * Decisión: en MySQL se convierte de ENUM a VARCHAR(20) para obtener
  * flexibilidad sin ALTER TYPE bloqueante. La validación de valores vive
- * en los enums PHP ContentStatus y UserRole.
+ * en los enums PHP ContentStatus.
  *
  * Se usa ->change() del Schema builder (Laravel 11+) para compatibilidad
  * cross-driver (MySQL 8 en producción, SQLite en tests).
  *
- * Afecta: product_categories.status, products.status, promotions.status, users.role
+ * Afecta: product_categories.status, products.status, promotions.status
+ *
+ * NOTA: previo a multi-tenant esta migración también convertía users.role.
+ * Tras el refactor de roles a tenant_users, ese ALTER ya no aplica.
  */
 
 use Illuminate\Database\Migrations\Migration;
@@ -32,18 +35,10 @@ return new class extends Migration
         Schema::table('promotions', function (Blueprint $table): void {
             $table->string('status', 20)->default('draft')->change();
         });
-
-        Schema::table('users', function (Blueprint $table): void {
-            $table->string('role', 20)->default('editor')->change();
-        });
     }
 
     public function down(): void
     {
-        // En un rollback real hacia MySQL se podría restaurar el ENUM,
-        // pero dado que los datos pueden contener 'viewer' u otros valores
-        // nuevos, se deja como varchar en el down también para evitar
-        // truncado de datos.
-        // Si se necesita rollback estricto, ejecutar manualmente.
+        // Rollback no aplicable; ver nota en up().
     }
 };

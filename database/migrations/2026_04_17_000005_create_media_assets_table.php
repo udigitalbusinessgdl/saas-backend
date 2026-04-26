@@ -10,6 +10,7 @@ return new class extends Migration
     {
         Schema::create('media_assets', function (Blueprint $table): void {
             $table->id();
+            $table->foreignId('tenant_id')->constrained('tenants')->cascadeOnDelete();
             $table->string('disk', 20)->default('r2');
             $table->string('path');                             // path within disk
             $table->string('filename');                         // original filename

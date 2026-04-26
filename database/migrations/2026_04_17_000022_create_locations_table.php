@@ -20,7 +20,8 @@ return new class extends Migration
     {
         Schema::create('locations', function (Blueprint $table): void {
             $table->id();
-            $table->string('slug', 160)->unique();
+            $table->foreignId('tenant_id')->constrained('tenants')->cascadeOnDelete();
+            $table->string('slug', 160);
             $table->string('address', 500);
             $table->string('city', 100)->default('');
             $table->string('state', 100)->default('');
@@ -40,6 +41,7 @@ return new class extends Migration
             $table->timestamps();
 
             $table->index(['status', 'deleted_at', 'is_primary', 'sort_order'], 'locations_listing_idx');
+            $table->unique(['tenant_id', 'slug'], 'locations_tenant_slug_unique');
         });
 
         Schema::create('location_translations', function (Blueprint $table): void {

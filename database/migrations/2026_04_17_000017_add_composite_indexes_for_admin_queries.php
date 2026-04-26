@@ -22,14 +22,14 @@ return new class extends Migration
     {
         Schema::table('products', function (Blueprint $table): void {
             $table->index(
-                ['status', 'deleted_at', 'sort_order', 'product_category_id'],
+                ['tenant_id', 'status', 'deleted_at', 'sort_order', 'product_category_id'],
                 'products_public_listing_idx',
             );
         });
 
         Schema::table('promotions', function (Blueprint $table): void {
             $table->index(
-                ['status', 'deleted_at', 'priority', 'start_at', 'end_at'],
+                ['tenant_id', 'status', 'deleted_at', 'priority', 'start_at', 'end_at'],
                 'promotions_carousel_idx',
             );
         });

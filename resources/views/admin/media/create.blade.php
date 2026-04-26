@@ -2,6 +2,10 @@
 
 @section('title', 'Subir archivo')
 
+@php
+    use App\Services\Media\MediaConstraints;
+@endphp
+
 @section('breadcrumb')
     <nav class="flex items-center gap-2 text-sm">
         <a href="{{ route('admin.media.index') }}"
@@ -14,13 +18,32 @@
 @section('content')
 <div class="max-w-xl space-y-6">
 
-    <h1 class="text-xl font-semibold text-slate-900">Subir archivo</h1>
+    <div>
+        <h1 class="text-xl font-semibold text-slate-900">Subir archivo</h1>
+        <p class="text-sm text-slate-500 mt-1">
+            <span class="font-mono font-medium">{{ $usage['count'] }} / {{ $usage['cap'] }}</span>
+            archivos en tu librería · quedan <strong>{{ $usage['remaining'] }}</strong> slots
+        </p>
+    </div>
 
-    <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
+    @if($usage['reached'])
+        <div class="bg-red-50 border border-red-200 text-red-900 text-sm px-4 py-3 rounded-lg flex items-start gap-3">
+            <svg class="w-5 h-5 text-red-600 shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
+                <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/>
+            </svg>
+            <div>
+                <strong>Tu librería llegó al máximo de {{ $usage['cap'] }} archivos.</strong>
+                Para subir uno nuevo, primero
+                <a href="{{ route('admin.media.index') }}" class="underline font-medium">elimina algún archivo</a>
+                desde el listado.
+            </div>
+        </div>
+    @endif
+
+    <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6 {{ $usage['reached'] ? 'opacity-60 pointer-events-none' : '' }}">
         <form method="POST"
               action="{{ route('admin.media.store') }}"
               enctype="multipart/form-data"
-              novalidate
               id="upload-form">
             @csrf
 
@@ -49,10 +72,14 @@
                                       d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/>
                             </svg>
                             <span class="text-sm text-slate-500">
-                                Arrastra una imagen aquí o
+                                Arrastra un archivo aquí o
                                 <span class="text-indigo-600 font-medium">haz clic para seleccionar</span>
                             </span>
-                            <span class="text-xs text-slate-400">JPG, PNG, WebP, GIF — máx. 10 MB</span>
+                            <span class="text-xs text-slate-400 text-center px-4">
+                                Imágenes (JPG, PNG, WebP, GIF, AVIF) — máx. {{ MediaConstraints::MAX_IMAGE_SIZE_KB / 1024 }} MB
+                                <br>
+                                Videos (MP4, WebM, MOV) — máx. {{ MediaConstraints::MAX_VIDEO_SIZE_KB / 1024 }} MB
+                            </span>
                         </div>
 
                         {{-- Preview (shown after file selected) --}}
@@ -63,13 +90,14 @@
                                  class="w-full h-full object-contain rounded-xl">
                             <div id="preview-name"
                                  class="absolute bottom-2 left-0 right-0 text-center text-xs
-                                        text-slate-600 bg-white/80 py-0.5 mx-2 rounded"></div>
+                                        text-slate-700 bg-white/90 py-1 mx-2 rounded shadow-sm"></div>
                         </div>
 
                         <input id="file"
                                type="file"
                                name="file"
-                               accept="image/jpeg,image/png,image/webp,image/gif"
+                               required
+                               accept="{{ MediaConstraints::acceptAttribute() }}"
                                class="sr-only">
                     </label>
 
@@ -83,6 +111,14 @@
                             {{ $message }}
                         </p>
                     @enderror
+
+                    {{-- Aviso JS de tamaño antes del submit --}}
+                    <p id="size-warning" class="hidden mt-1.5 text-xs text-red-600 flex items-center gap-1">
+                        <svg class="w-3.5 h-3.5 shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                            <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/>
+                        </svg>
+                        <span id="size-warning-text"></span>
+                    </p>
                 </div>
 
                 {{-- Texto alternativo --}}
@@ -115,6 +151,7 @@
                 </a>
                 <button type="submit"
                         id="submit-btn"
+                        @disabled($usage['reached'])
                         class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5
                                text-sm font-medium text-white shadow-sm hover:bg-indigo-700
                                transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
@@ -132,23 +169,49 @@
 
 <script>
 (function () {
-    const input       = document.getElementById('file');
-    const label       = document.getElementById('drop-label');
-    const placeholder = document.getElementById('drop-placeholder');
-    const preview     = document.getElementById('drop-preview');
-    const previewImg  = document.getElementById('preview-img');
-    const previewName = document.getElementById('preview-name');
+    const MAX_IMAGE_BYTES = {{ MediaConstraints::MAX_IMAGE_SIZE_KB * 1024 }};
+    const MAX_VIDEO_BYTES = {{ MediaConstraints::MAX_VIDEO_SIZE_KB * 1024 }};
+
+    const input          = document.getElementById('file');
+    const submitBtn      = document.getElementById('submit-btn');
+    const label          = document.getElementById('drop-label');
+    const placeholder    = document.getElementById('drop-placeholder');
+    const preview        = document.getElementById('drop-preview');
+    const previewImg     = document.getElementById('preview-img');
+    const previewName    = document.getElementById('preview-name');
+    const sizeWarning    = document.getElementById('size-warning');
+    const sizeWarningTxt = document.getElementById('size-warning-text');
+
+    if (!input) return;
 
     input.addEventListener('change', function () {
         const file = this.files[0];
+        sizeWarning.classList.add('hidden');
+        submitBtn.disabled = false;
+
         if (!file) return;
 
         previewName.textContent = file.name;
 
+        // Validación cliente del tamaño según tipo (UX). El server re-valida.
+        const isVideo = file.type.startsWith('video/');
+        const maxBytes = isVideo ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES;
+        if (file.size > maxBytes) {
+            const maxMb = Math.round(maxBytes / 1024 / 1024);
+            const type = isVideo ? 'videos' : 'imágenes';
+            sizeWarningTxt.textContent =
+                `El archivo (${(file.size / 1024 / 1024).toFixed(1)} MB) supera el límite de ${maxMb} MB para ${type}.`;
+            sizeWarning.classList.remove('hidden');
+            submitBtn.disabled = true;
+            return;
+        }
+
+        // Preview
         if (file.type.startsWith('image/')) {
             const reader = new FileReader();
             reader.onload = function (e) {
                 previewImg.src = e.target.result;
+                previewImg.style.display = 'block';
                 placeholder.classList.add('hidden');
                 preview.classList.remove('hidden');
             };
@@ -160,7 +223,6 @@
         }
     });
 
-    // Drag-over highlight
     ['dragenter', 'dragover'].forEach(function (ev) {
         label.addEventListener(ev, function (e) {
             e.preventDefault();

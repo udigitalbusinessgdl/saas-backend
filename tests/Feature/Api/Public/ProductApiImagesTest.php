@@ -15,7 +15,7 @@ class ProductApiImagesTest extends TestCase
 
     private function admin(): User
     {
-        return User::factory()->admin()->create();
+        return $this->tenantUser('admin');
     }
 
     private function publishedProduct(string $slug = 'test-product'): Product
@@ -26,14 +26,13 @@ class ProductApiImagesTest extends TestCase
             ->create(['slug' => $slug, 'created_by' => $this->admin()->id]);
     }
 
-    // ─── images field is always present ──────────────────────────────────────
-
     public function test_product_without_gallery_images_returns_empty_images_array(): void
     {
         $this->publishedProduct();
 
-        $response = $this->getJson(route('api.v1.products.index'))
-                         ->assertOk();
+        $response = $this->withTenantHeader()
+            ->getJson(route('api.v1.products.index'))
+            ->assertOk();
 
         $product = $response->json('data.0');
         $this->assertArrayHasKey('images', $product);
@@ -45,7 +44,9 @@ class ProductApiImagesTest extends TestCase
     {
         $this->publishedProduct();
 
-        $response = $this->getJson(route('api.v1.products.index'))->assertOk();
+        $response = $this->withTenantHeader()
+            ->getJson(route('api.v1.products.index'))
+            ->assertOk();
 
         $product = $response->json('data.0');
         $this->assertArrayHasKey('featured_image', $product);
@@ -62,8 +63,8 @@ class ProductApiImagesTest extends TestCase
 
         $asset = MediaAsset::factory()->withAltText('Foto torta')->create(['uploaded_by' => $admin->id]);
 
-        // attach via mediables pivot with collection='gallery'
         \DB::table('mediables')->insert([
+            'tenant_id'      => $this->tenant->id,
             'mediable_type'  => Product::class,
             'mediable_id'    => $product->id,
             'media_asset_id' => $asset->id,
@@ -73,7 +74,9 @@ class ProductApiImagesTest extends TestCase
             'updated_at'     => now(),
         ]);
 
-        $response = $this->getJson(route('api.v1.products.index'))->assertOk();
+        $response = $this->withTenantHeader()
+            ->getJson(route('api.v1.products.index'))
+            ->assertOk();
 
         $data = $response->json('data');
         $found = collect($data)->firstWhere('slug', 'product-with-images');
@@ -101,6 +104,7 @@ class ProductApiImagesTest extends TestCase
 
         \DB::table('mediables')->insert([
             [
+                'tenant_id'      => $this->tenant->id,
                 'mediable_type'  => Product::class,
                 'mediable_id'    => $product->id,
                 'media_asset_id' => $asset1->id,
@@ -110,6 +114,7 @@ class ProductApiImagesTest extends TestCase
                 'updated_at'     => now(),
             ],
             [
+                'tenant_id'      => $this->tenant->id,
                 'mediable_type'  => Product::class,
                 'mediable_id'    => $product->id,
                 'media_asset_id' => $asset2->id,
@@ -120,7 +125,9 @@ class ProductApiImagesTest extends TestCase
             ],
         ]);
 
-        $response = $this->getJson(route('api.v1.products.index'))->assertOk();
+        $response = $this->withTenantHeader()
+            ->getJson(route('api.v1.products.index'))
+            ->assertOk();
 
         $found = collect($response->json('data'))->firstWhere('slug', 'product-featured');
         $this->assertNotNull($found);
@@ -138,7 +145,9 @@ class ProductApiImagesTest extends TestCase
             'created_by' => $admin->id,
         ]);
 
-        $response = $this->getJson(route('api.v1.products.show', 'detail-slug'))->assertOk();
+        $response = $this->withTenantHeader()
+            ->getJson(route('api.v1.products.show', 'detail-slug'))
+            ->assertOk();
 
         $data = $response->json('data');
         $this->assertArrayHasKey('images', $data);
@@ -154,7 +163,8 @@ class ProductApiImagesTest extends TestCase
             'created_by' => $admin->id,
         ]);
 
-        $this->getJson(route('api.v1.products.index'))
+        $this->withTenantHeader()
+             ->getJson(route('api.v1.products.index'))
              ->assertOk()
              ->assertJsonCount(0, 'data');
     }
@@ -164,23 +174,22 @@ class ProductApiImagesTest extends TestCase
         $admin = $this->admin();
         Product::factory()->published()->withTranslation()->count(3)->create(['created_by' => $admin->id]);
 
-        $this->getJson(route('api.v1.products.index'))
+        $this->withTenantHeader()
+             ->getJson(route('api.v1.products.index'))
              ->assertOk()
              ->assertJsonStructure(['data', 'meta' => ['total', 'page', 'per_page', 'last_page']]);
     }
 
-    // ─── Garantía de contrato: name nunca null ────────────────────────────────
-
     public function test_api_excludes_published_products_without_translation(): void
     {
         $admin = $this->admin();
-        // Published product with no ES translation must not appear in the API.
         Product::factory()->published()->create([
             'slug'       => 'no-translation-product',
             'created_by' => $admin->id,
         ]);
 
-        $this->getJson(route('api.v1.products.index'))
+        $this->withTenantHeader()
+             ->getJson(route('api.v1.products.index'))
              ->assertOk()
              ->assertJsonCount(0, 'data');
     }
@@ -193,7 +202,8 @@ class ProductApiImagesTest extends TestCase
             'created_by' => $admin->id,
         ]);
 
-        $this->getJson(route('api.v1.products.show', 'no-trans-show'))
+        $this->withTenantHeader()
+             ->getJson(route('api.v1.products.show', 'no-trans-show'))
              ->assertNotFound();
     }
 
@@ -204,7 +214,9 @@ class ProductApiImagesTest extends TestCase
             'created_by' => $admin->id,
         ]);
 
-        $response = $this->getJson(route('api.v1.products.index'))->assertOk();
+        $response = $this->withTenantHeader()
+            ->getJson(route('api.v1.products.index'))
+            ->assertOk();
 
         foreach ($response->json('data') as $product) {
             $this->assertNotNull($product['name'], "Product {$product['slug']} returned null name");
@@ -216,23 +228,15 @@ class ProductApiImagesTest extends TestCase
     {
         $this->publishedProduct('contract-test');
 
-        $this->getJson(route('api.v1.products.index'))
+        $this->withTenantHeader()
+             ->getJson(route('api.v1.products.index'))
              ->assertOk()
              ->assertJsonStructure([
                  'data' => [
                      '*' => [
-                         'id',
-                         'slug',
-                         'sku',
-                         'name',
-                         'description',
-                         'ingredients',
-                         'image_path',
-                         'featured_image',
-                         'images',
-                         'category',
-                         'price',
-                         'published_at',
+                         'id', 'slug', 'sku', 'name', 'description', 'ingredients',
+                         'image_path', 'featured_image', 'images', 'category',
+                         'price', 'published_at',
                      ],
                  ],
              ]);

@@ -24,7 +24,8 @@ return new class extends Migration
     {
         Schema::create('page_blocks', function (Blueprint $table): void {
             $table->id();
-            $table->string('slug', 160)->unique();
+            $table->foreignId('tenant_id')->constrained('tenants')->cascadeOnDelete();
+            $table->string('slug', 160);
             $table->string('page', 100)->default('home');         // qué página lo usa
             $table->string('kind', 100);                          // tipo de bloque
             $table->json('content')->nullable();                  // config no-textual
@@ -38,6 +39,7 @@ return new class extends Migration
             $table->timestamps();
 
             $table->index(['page', 'status', 'deleted_at', 'sort_order'], 'page_blocks_listing_idx');
+            $table->unique(['tenant_id', 'slug'], 'page_blocks_tenant_slug_unique');
         });
 
         Schema::create('page_block_translations', function (Blueprint $table): void {

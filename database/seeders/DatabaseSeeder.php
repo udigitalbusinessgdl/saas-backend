@@ -7,26 +7,20 @@ use Illuminate\Database\Seeder;
 /**
  * Seeder principal del sistema.
  *
- * En producción, solo se ejecutan los seeders base (OwnerUserSeeder).
- * En desarrollo, se puede descomentar la creación de datos de prueba.
+ * En producción solo se ejecutan los seeders base (super-admin + tenant demo).
+ * En desarrollo se pueden descomentar seeders adicionales de demo data.
  *
  * Comandos:
- *   php artisan db:seed              → solo datos base
+ *   php artisan db:seed              → datos base
  *   php artisan migrate:fresh --seed → reinicio completo + datos base
  */
 class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        // ── Datos base obligatorios ───────────────────────────────────────────
         $this->call([
-            OwnerUserSeeder::class,
+            SuperAdminUserSeeder::class,
+            DemoTenantSeeder::class,
         ]);
-
-        // ── Datos de desarrollo (descomentar si se necesitan) ─────────────────
-        // $this->call([
-        //     DemoProductsSeeder::class,
-        //     DemoCategoriesSeeder::class,
-        // ]);
     }
 }
