@@ -17,6 +17,22 @@
     if (strlen($phoneDigits) === 10) {
         $phoneDigits = '52' . $phoneDigits;
     }
+
+    // Acción "Generar cita": disponible si el status lo permite, el módulo de
+    // citas está activo en el tenant, no hay ya una cita asociada, y el usuario
+    // puede update el lead. La política se evalúa en el LeadController también.
+    $canSchedule = $lead->status->canScheduleAppointment()
+        && (tenant()?->hasModule('appointments') ?? false)
+        && $lead->appointment === null
+        && auth()->user()->can('update', $lead);
+
+    // Topic precargado: si el lead vino de un producto, lo usamos como sugerencia
+    // (editable por el admin). Si no, vacío.
+    $defaultTopic = old('topic', $lead->product
+        ? 'Cita - '.($lead->product->esTranslation?->name ?? $lead->product->slug)
+        : '');
+
+    $minDateTime = now()->format('Y-m-d\TH:i');
 @endphp
 <div class="max-w-4xl space-y-5">
 
@@ -77,6 +93,22 @@
             @else
                 <p class="text-xs text-slate-400 mt-2">Aún no se ha registrado contacto.</p>
             @endif
+
+            @if($lead->appointment)
+                <div class="mt-3 pt-3 border-t border-slate-100">
+                    <p class="text-xs text-slate-500">Cita agendada</p>
+                    <p class="text-sm font-medium text-violet-700 mt-0.5">
+                        {{ $lead->appointment->requested_at->format('d/m/Y H:i') }}
+                    </p>
+                    <p class="text-xs text-slate-500 mt-0.5">
+                        <span class="{{ $lead->appointment->status->chip() }}">{{ $lead->appointment->status->label() }}</span>
+                    </p>
+                    <a href="{{ route('admin.appointments.show', $lead->appointment) }}"
+                       class="inline-block text-xs text-violet-700 hover:text-violet-900 hover:underline mt-1.5">
+                        Ver cita →
+                    </a>
+                </div>
+            @endif
         </div>
     </div>
 
@@ -88,12 +120,21 @@
         </div>
     @endif
 
-    {{-- Acciones de transición --}}
+    {{-- Acciones --}}
     @php $transitions = $lead->status->allowedTransitionsFromAdmin(); @endphp
-    @if(! empty($transitions))
+    @if(! empty($transitions) || $canSchedule || auth()->user()->can('delete', $lead))
         <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
             <h3 class="text-sm font-semibold text-slate-700 mb-3">Acciones</h3>
             <div class="flex flex-wrap gap-2">
+                @if($canSchedule)
+                    <button type="button" id="btn-schedule" class="btn-tenant">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                        </svg>
+                        Generar cita
+                    </button>
+                @endif
+
                 @foreach($transitions as $next)
                     <form method="POST" action="{{ route('admin.leads.transition', $lead) }}">
                         @csrf
@@ -114,7 +155,95 @@
                     </form>
                 @endcan
             </div>
+
+            @if($canSchedule)
+                <p class="text-xs text-slate-500 mt-3">
+                    Después de hablar por WhatsApp con el cliente y concretar día/hora,
+                    presiona "Generar cita" para crear el registro y mover este lead a "Cita agendada".
+                </p>
+            @endif
         </div>
+    @endif
+
+    {{-- ── Modal: Generar cita ──────────────────────────────────────────────
+         Inline en esta vista porque es un form (no un confirm genérico).
+         Reutiliza los mismos estilos `.confirm-modal` para que el visual sea
+         congruente con el modal global. --}}
+    @if($canSchedule)
+        <dialog id="schedule-modal" class="confirm-modal" aria-labelledby="schedule-modal-title">
+            <form method="POST" action="{{ route('admin.leads.schedule-appointment', $lead) }}" class="confirm-modal-card">
+                @csrf
+                <div class="flex items-start gap-3">
+                    <div class="confirm-modal-icon confirm-modal-icon--info">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                        </svg>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <h3 id="schedule-modal-title" class="text-base font-semibold text-slate-900">
+                            Generar cita desde lead
+                        </h3>
+                        <p class="text-sm text-slate-600 mt-1">
+                            Se creará una cita para <strong>{{ $lead->name }}</strong> y este lead pasará a estado "Cita agendada".
+                        </p>
+                    </div>
+                </div>
+
+                <div class="mt-5 space-y-4">
+                    <div>
+                        <label class="form-label">
+                            Fecha y hora <span class="required-mark">*</span>
+                        </label>
+                        <input type="datetime-local" name="requested_at"
+                               value="{{ old('requested_at') }}"
+                               min="{{ $minDateTime }}"
+                               required
+                               class="form-input">
+                        @error('requested_at') <p class="form-error">{{ $message }}</p> @enderror
+                    </div>
+
+                    <div>
+                        <label class="form-label">
+                            Asunto
+                            <span class="text-slate-400 font-normal text-xs ml-1">(opcional)</span>
+                        </label>
+                        <textarea name="topic" rows="2" maxlength="300" class="form-textarea"
+                                  placeholder="Ej. Cotización pastel boda - 80 personas">{{ $defaultTopic }}</textarea>
+                        @error('topic') <p class="form-error">{{ $message }}</p> @enderror
+                    </div>
+
+                    @error('status') <p class="form-error">{{ $message }}</p> @enderror
+                    @error('lead')   <p class="form-error">{{ $message }}</p> @enderror
+                </div>
+
+                <div class="mt-5 flex items-center justify-end gap-2">
+                    <button type="button" onclick="this.closest('dialog').close()" class="btn-secondary">Cancelar</button>
+                    <button type="submit" class="btn-tenant">Agendar cita</button>
+                </div>
+            </form>
+        </dialog>
+
+        <script>
+            (function () {
+                const modal = document.getElementById('schedule-modal');
+                const btn   = document.getElementById('btn-schedule');
+                if (!modal || !btn) return;
+
+                btn.addEventListener('click', () => modal.showModal());
+
+                // Click en backdrop cierra (mismo patrón que el confirm-modal global).
+                modal.addEventListener('click', (e) => {
+                    if (e.target === modal) modal.close();
+                });
+
+                // Si al renderizar la página hay errores de validación del form
+                // (e.g. fecha inválida), re-abre el modal automáticamente para que
+                // el usuario los vea y corrija sin perder los valores ingresados.
+                @if($errors->has('requested_at') || $errors->has('topic') || $errors->has('status') || $errors->has('lead'))
+                    modal.showModal();
+                @endif
+            })();
+        </script>
     @endif
 
 </div>

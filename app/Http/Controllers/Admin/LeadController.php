@@ -2,12 +2,16 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\AppointmentStatus;
 use App\Enums\LeadStatus;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\ScheduleAppointmentRequest;
 use App\Http\Requests\Admin\TransitionLeadRequest;
+use App\Models\Appointment;
 use App\Models\Lead;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class LeadController extends Controller
@@ -49,7 +53,7 @@ class LeadController extends Controller
     {
         $this->authorize('view', $lead);
 
-        $lead->load('product.esTranslation', 'contactedBy');
+        $lead->load('product.esTranslation', 'contactedBy', 'appointment');
 
         return view('admin.leads.show', compact('lead'));
     }
@@ -80,5 +84,39 @@ class LeadController extends Controller
         return redirect()
             ->route('admin.leads.index')
             ->with('success', 'Lead archivado.');
+    }
+
+    /**
+     * Genera una cita desde el lead. Operación atómica:
+     *  - Crea Appointment con datos del lead + lead_id apuntando al origen.
+     *  - Mueve el lead a status `Scheduled`.
+     *  - Si algo falla, ambos cambios revierten.
+     *
+     * El módulo `appointments` debe estar activo en el tenant — la ruta
+     * está gateada por middleware:module:appointments en routes/web.php.
+     */
+    public function scheduleAppointment(ScheduleAppointmentRequest $request, Lead $lead): RedirectResponse
+    {
+        $data = $request->validated();
+
+        $appointment = DB::transaction(function () use ($lead, $data) {
+            $appt = Appointment::create([
+                'lead_id'      => $lead->id,
+                'name'         => $lead->name,
+                'email'        => $lead->email,
+                'phone'        => $lead->phone,
+                'topic'        => $data['topic'] ?? null,
+                'requested_at' => $data['requested_at'],
+                'status'       => AppointmentStatus::Pending,
+            ]);
+
+            $lead->update(['status' => LeadStatus::Scheduled]);
+
+            return $appt;
+        });
+
+        return redirect()
+            ->route('admin.appointments.show', $appointment)
+            ->with('success', "Cita agendada para {$appointment->requested_at->format('d/m/Y H:i')}.");
     }
 }

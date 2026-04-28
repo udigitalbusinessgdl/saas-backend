@@ -22,6 +22,7 @@ class Appointment extends Model
     use BelongsToTenant, HasFactory, SoftDeletes;
 
     protected $fillable = [
+        'lead_id',
         'name',
         'email',
         'phone',
@@ -47,5 +48,14 @@ class Appointment extends Model
     public function decidedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'decided_by');
+    }
+
+    /**
+     * Lead origen, si la cita fue generada desde la acción "Generar cita".
+     * Null cuando la cita vino del form público (flujo principal hoy).
+     */
+    public function lead(): BelongsTo
+    {
+        return $this->belongsTo(Lead::class);
     }
 }

@@ -48,6 +48,17 @@ class DashboardController extends Controller
             ->limit(5)
             ->get();
 
-        return view('admin.dashboard.index', compact('stats', 'recentUnattendedOrders'));
+        // Citas pendientes para HOY — se renderiza como card de recordatorio
+        // si el módulo de citas está activo y hay al menos 1.
+        $appointmentsToday = $tenant?->hasModule('appointments')
+            ? Appointment::where('status', AppointmentStatus::Pending)
+                ->whereDate('requested_at', today())
+                ->orderBy('requested_at')
+                ->get()
+            : collect();
+
+        return view('admin.dashboard.index', compact(
+            'stats', 'recentUnattendedOrders', 'appointmentsToday'
+        ));
     }
 }

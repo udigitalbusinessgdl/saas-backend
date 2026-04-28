@@ -40,8 +40,14 @@ class AppointmentController extends Controller
             'cancelled' => Appointment::where('status', AppointmentStatus::Cancelled)->count(),
         ];
 
+        // Citas pendientes para HOY — sección "recordatorio" arriba del listado.
+        $appointmentsToday = Appointment::where('status', AppointmentStatus::Pending)
+            ->whereDate('requested_at', today())
+            ->orderBy('requested_at')
+            ->get();
+
         return view('admin.appointments.index', compact(
-            'appointments', 'counts', 'statusFilter', 'dateFrom', 'dateTo', 'search'
+            'appointments', 'counts', 'statusFilter', 'dateFrom', 'dateTo', 'search', 'appointmentsToday'
         ));
     }
 
@@ -49,7 +55,7 @@ class AppointmentController extends Controller
     {
         $this->authorize('view', $appointment);
 
-        $appointment->load('decidedBy');
+        $appointment->load('decidedBy', 'lead');
 
         return view('admin.appointments.show', compact('appointment'));
     }

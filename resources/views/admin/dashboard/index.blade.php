@@ -66,6 +66,37 @@
         </div>
     @endif
 
+    {{-- ── Citas de hoy (card recordatorio) ─────────────────────────────────
+         Solo aparece si el módulo está activo y hay al menos 1 cita pendiente
+         para hoy. Patrón visual: gradiente violet (acento "agendado"). --}}
+    @if($hasAppointments && $appointmentsToday->isNotEmpty())
+        <a href="{{ route('admin.appointments.index', ['from' => today()->toDateString(), 'to' => today()->toDateString()]) }}"
+           class="block bg-gradient-to-br from-violet-50 to-violet-100 border-2 border-violet-300 rounded-xl p-5 hover:shadow-md transition-shadow">
+            <div class="flex items-center justify-between gap-4">
+                <div>
+                    <p class="text-xs font-semibold text-violet-700 uppercase tracking-wider mb-1">Citas de hoy</p>
+                    <p class="text-3xl font-bold text-violet-900">{{ $appointmentsToday->count() }}</p>
+                    <p class="text-xs text-violet-700 mt-1">Pendientes para hoy. Confírmalas o cancélalas tras la reunión.</p>
+                </div>
+                <svg class="w-12 h-12 text-violet-400" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5"/>
+                </svg>
+            </div>
+            <div class="mt-4 pt-4 border-t border-violet-200/60 space-y-1.5">
+                @foreach($appointmentsToday->take(5) as $apt)
+                    <div class="flex items-center justify-between text-xs gap-3">
+                        <span class="font-mono font-semibold text-violet-900 shrink-0">{{ $apt->requested_at->format('H:i') }}</span>
+                        <span class="text-violet-700 truncate flex-1">{{ $apt->name }}</span>
+                        <span class="text-violet-600 truncate hidden sm:inline">{{ \Illuminate\Support\Str::limit($apt->topic ?? '—', 40) }}</span>
+                    </div>
+                @endforeach
+                @if($appointmentsToday->count() > 5)
+                    <div class="text-xs text-violet-700/80 pt-1">+ {{ $appointmentsToday->count() - 5 }} más</div>
+                @endif
+            </div>
+        </a>
+    @endif
+
     {{-- ── Pedidos sin atender (card prominente) ───────────────────────────── --}}
     @if(($stats['orders_unattended'] ?? 0) > 0)
         <a href="{{ route('admin.orders.index', ['status' => 'paid']) }}"

@@ -205,6 +205,14 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             Route::get('leads/{lead}',                   [LeadController::class, 'show'])->name('leads.show');
             Route::post('leads/{lead}/transition',       [LeadController::class, 'transition'])->name('leads.transition');
             Route::delete('leads/{lead}',                [LeadController::class, 'destroy'])->name('leads.destroy');
+
+            // "Generar cita" desde un lead: crea Appointment + mueve el lead
+            // a status `scheduled`. Requiere módulo `appointments` también
+            // habilitado — la lógica de gating está duplicada en la vista
+            // (botón solo visible si tenant->hasModule('appointments')).
+            Route::middleware('module:appointments')
+                ->post('leads/{lead}/schedule-appointment', [LeadController::class, 'scheduleAppointment'])
+                ->name('leads.schedule-appointment');
         });
 
         // ── CRM — Citas ─────────────────────────────────────────────────────
