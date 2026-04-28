@@ -20,8 +20,49 @@
         </span>
     </h1>
 
-    {{-- ── Métricas de contenido ────────────────────────────────────────────── --}}
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    {{-- ── Pedidos sin atender (card prominente) ───────────────────────────── --}}
+    @if(($stats['orders_unattended'] ?? 0) > 0)
+        <a href="{{ route('admin.orders.index', ['status' => 'paid']) }}"
+           class="block bg-gradient-to-br from-amber-50 to-amber-100 border-2 border-amber-300 rounded-xl p-5 hover:shadow-md transition-shadow">
+            <div class="flex items-center justify-between gap-4">
+                <div>
+                    <p class="text-xs font-semibold text-amber-700 uppercase tracking-wider mb-1">Pedidos sin atender</p>
+                    <p class="text-3xl font-bold text-amber-900">{{ $stats['orders_unattended'] }}</p>
+                    <p class="text-xs text-amber-700 mt-1">Pagados o en preparación. Atiéndelos pronto.</p>
+                </div>
+                <svg class="w-12 h-12 text-amber-400" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 17.25L18 19.5l4.5-4.5M3 8.25c0-1.243 1.007-2.25 2.25-2.25h13.5C19.993 6 21 7.007 21 8.25v3a2.25 2.25 0 01-1.5 2.122m-15-5.122v.225M3 11.25v.255M3 14.25v.255M3 17.25c0 1.243 1.007 2.25 2.25 2.25h7.5"/>
+                </svg>
+            </div>
+            @if($recentUnattendedOrders->isNotEmpty())
+                <div class="mt-4 pt-4 border-t border-amber-200/60 space-y-1.5">
+                    @foreach($recentUnattendedOrders as $o)
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="font-mono text-amber-900">{{ $o->order_number }}</span>
+                            <span class="text-amber-700">{{ $o->customer_name }} · {{ $o->location->esTranslation?->name ?? '—' }} · {{ $o->pickup_at->format('d/m H:i') }}</span>
+                        </div>
+                    @endforeach
+                </div>
+            @endif
+        </a>
+    @endif
+
+    {{-- ── Métricas ─────────────────────────────────────────────────────────── --}}
+    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+
+        <a href="{{ route('admin.orders.index') }}"
+           class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 hover:shadow-md
+                  transition-shadow group">
+            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-1">Pedidos</p>
+            <p class="text-3xl font-bold text-slate-900">{{ $stats['orders_total'] }}</p>
+            @if(($stats['orders_today'] ?? 0) > 0)
+                <p class="text-xs text-violet-600 mt-2">
+                    {{ $stats['orders_today'] }} para hoy
+                </p>
+            @else
+                <p class="text-xs text-indigo-500 mt-2 group-hover:underline">Ver todos →</p>
+            @endif
+        </a>
 
         <a href="{{ route('admin.categories.index') }}"
            class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 hover:shadow-md

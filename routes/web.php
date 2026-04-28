@@ -5,8 +5,10 @@ use App\Http\Controllers\Admin\BlogPostController;
 use App\Http\Controllers\Admin\CollaboratorController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\GalleryController;
+use App\Http\Controllers\Admin\IntegrationController;
 use App\Http\Controllers\Admin\LocationController;
 use App\Http\Controllers\Admin\MediaController;
+use App\Http\Controllers\Admin\OrderController;
 use App\Http\Controllers\Admin\ProductCategoryController;
 use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\ProductMediaController;
@@ -14,6 +16,8 @@ use App\Http\Controllers\Admin\ProductPriceController;
 use App\Http\Controllers\Admin\ProfileController as AdminProfileController;
 use App\Http\Controllers\Admin\PromotionController;
 use App\Http\Controllers\Admin\SiteSettingController;
+use App\Http\Controllers\Admin\SmtpIntegrationController;
+use App\Http\Controllers\Admin\StripeIntegrationController;
 use App\Http\Controllers\Admin\TestimonialController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\SuperAdmin\DashboardController as SuperAdminDashboardController;
@@ -226,6 +230,19 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::get('profile',           [AdminProfileController::class, 'edit'])->name('profile.edit');
         Route::put('profile',           [AdminProfileController::class, 'update'])->name('profile.update');
         Route::put('profile/password',  [AdminProfileController::class, 'updatePassword'])->name('profile.password');
+
+        // ── Pedidos ─────────────────────────────────────────────────────────
+        Route::get('orders',                       [OrderController::class, 'index'])->name('orders.index');
+        Route::get('orders/{order}',               [OrderController::class, 'show'])->name('orders.show');
+        Route::post('orders/{order}/transition',   [OrderController::class, 'transition'])->name('orders.transition');
+        Route::post('orders/{order}/refund',       [OrderController::class, 'refund'])->name('orders.refund');
+
+        // ── Integraciones ───────────────────────────────────────────────────
+        Route::get('integrations',                       [IntegrationController::class, 'index'])->name('integrations.index');
+        Route::get('integrations/stripe',                [StripeIntegrationController::class, 'edit'])->name('integrations.stripe.edit');
+        Route::put('integrations/stripe',                [StripeIntegrationController::class, 'update'])->name('integrations.stripe.update');
+        Route::get('integrations/smtp',                  [SmtpIntegrationController::class, 'edit'])->name('integrations.smtp.edit');
+        Route::put('integrations/smtp',                  [SmtpIntegrationController::class, 'update'])->name('integrations.smtp.update');
     });
 });
 

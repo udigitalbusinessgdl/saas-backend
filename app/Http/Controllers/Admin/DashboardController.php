@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Enums\ContentStatus;
+use App\Enums\OrderStatus;
 use App\Http\Controllers\Controller;
 use App\Models\MediaAsset;
+use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\Promotion;
@@ -26,8 +28,17 @@ class DashboardController extends Controller
                 ->where(fn ($q) => $q->whereNull('end_at')->orWhere('end_at', '>=', now()))
                 ->count(),
             'media'       => MediaAsset::whereNull('deleted_at')->count(),
+            'orders_total'      => Order::count(),
+            'orders_unattended' => Order::whereIn('status', collect(OrderStatus::unattendedStatuses())->map->value)->count(),
+            'orders_today'      => Order::whereDate('pickup_at', today())->whereNotIn('status', ['cancelled', 'refunded', 'payment_failed'])->count(),
         ];
 
-        return view('admin.dashboard.index', compact('stats'));
+        $recentUnattendedOrders = Order::whereIn('status', collect(OrderStatus::unattendedStatuses())->map->value)
+            ->with('location.esTranslation')
+            ->orderBy('pickup_at')
+            ->limit(5)
+            ->get();
+
+        return view('admin.dashboard.index', compact('stats', 'recentUnattendedOrders'));
     }
 }

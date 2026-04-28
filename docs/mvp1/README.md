@@ -6,6 +6,11 @@ Documentación específica del primer sprint del MVP SaaS multi-tenant.
 
 - [`0007-multi-tenant-strategy.md`](./0007-multi-tenant-strategy.md) — ADR: estrategia de aislamiento, modelo de datos, identificación de tenant, roles. Por qué single DB con `tenant_id` y trade-offs aceptados.
 - [`0008-portal-module.md`](./0008-portal-module.md) — ADR: módulo "Portal" agrupando configuración general, galería, blogs, testimonios y colaboradores en un grupo colapsable del sidebar.
+- [`0009-payment-gateway.md`](./0009-payment-gateway.md) — ADR: Stripe BYO keys (sin Connect, sin comisión). Modelo de orden, estados, snapshots, IVA, pickup code.
+- [`0010-webhook-security-multitenant.md`](./0010-webhook-security-multitenant.md) — ADR: webhooks de Stripe por tenant con verificación de firma e idempotencia.
+- [`0011-tenant-credentials-storage.md`](./0011-tenant-credentials-storage.md) — ADR: almacenamiento de credenciales (Stripe + SMTP) cifradas con `encrypted` cast.
+- [`sales-setup-guide.md`](./sales-setup-guide.md) — Guía operativa: cómo generar credenciales de Stripe y SMTP para probar el flujo end-to-end.
+- [`sales-future-suggestions.md`](./sales-future-suggestions.md) — Mejoras al flujo de ventas diferidas (lead time, cupos, verificación email en pickup).
 - [`tenant-identification.md`](./tenant-identification.md) — Contratos concretos: cómo se resuelve el tenant en admin (login-based), API pública (header), y super-admin (selector en sesión).
 - [`sprint-1-scope.md`](./sprint-1-scope.md) — Qué entra y qué NO entra al sprint 1. Lista de tareas, criterios de aceptación, deuda diferida.
 - [`deferred-decisions.md`](./deferred-decisions.md) — Decisiones que se difieren a sprints/fases posteriores y deben revisarse antes de cerrarlas.
