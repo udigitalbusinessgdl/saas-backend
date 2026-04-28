@@ -418,6 +418,10 @@
 
 </div>
 
+{{-- Modal global de confirmación. Sustituye al confirm() del navegador en
+     formularios destructivos (data-confirm). Handler en resources/js/app.js. --}}
+<x-confirm-modal />
+
 {{-- Toggle del sidebar: alterna `.sidebar-collapsed` en <html> y persiste
      en localStorage. El estado inicial se aplica pre-paint en <head>. --}}
 <script>

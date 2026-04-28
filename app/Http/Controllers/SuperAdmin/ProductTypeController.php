@@ -36,6 +36,10 @@ class ProductTypeController extends Controller
 
     public function edit(ProductType $product_type): View
     {
+        // Counts para el banner contextual: el super-admin debe saber a cuántos
+        // tenants y productos impacta cualquier cambio al schema antes de guardar.
+        $product_type->loadCount(['tenants', 'products']);
+
         return view('super-admin.product-types.edit', ['type' => $product_type]);
     }
 

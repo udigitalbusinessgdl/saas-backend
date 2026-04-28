@@ -63,7 +63,10 @@
 
             @can('delete', $gallery)
                 <form method="POST" action="{{ route('admin.galleries.destroy', $gallery) }}"
-                      onsubmit="return confirm('¿Eliminar esta galería?')">
+                      data-confirm="¿Eliminar esta galería? Las imágenes asociadas se desvincularán."
+                      data-confirm-title="Eliminar galería"
+                      data-confirm-action="Eliminar"
+                      data-confirm-variant="danger">
                     @csrf @method('DELETE')
                     <button class="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-sm font-medium text-red-600 shadow-sm hover:bg-red-100 transition-colors">
                         Eliminar
@@ -133,7 +136,10 @@
                         {{-- Remove --}}
                         @can('manageItems', $gallery)
                             <form method="POST" action="{{ route('admin.galleries.items.remove', [$gallery, $item]) }}"
-                                  onsubmit="return confirm('¿Quitar esta imagen de la galería?')">
+                                  data-confirm="¿Quitar esta imagen de la galería?"
+                                  data-confirm-title="Quitar imagen"
+                                  data-confirm-action="Quitar"
+                                  data-confirm-variant="warn">
                                 @csrf @method('DELETE')
                                 <button class="text-xs font-medium text-red-500 hover:text-red-700 whitespace-nowrap">
                                     Quitar

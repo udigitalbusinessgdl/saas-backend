@@ -129,7 +129,10 @@
                 @else
                     <form method="POST"
                           action="{{ route('admin.media.destroy', $asset) }}"
-                          onsubmit="return confirm('¿Eliminar este archivo permanentemente?')">
+                          data-confirm="¿Eliminar este archivo permanentemente? Esta acción no se puede deshacer."
+                          data-confirm-title="Eliminar archivo"
+                          data-confirm-action="Eliminar"
+                          data-confirm-variant="danger">
                         @csrf
                         @method('DELETE')
                         <button type="submit"

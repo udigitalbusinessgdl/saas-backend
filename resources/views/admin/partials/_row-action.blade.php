@@ -61,7 +61,11 @@
     </a>
 @else
     <form method="POST" action="{{ $action }}" class="inline"
-          @if(!empty($confirm)) onsubmit="return confirm('{{ $confirm }}')" @endif>
+          @if(!empty($confirm))
+              data-confirm="{{ $confirm }}"
+              data-confirm-variant="{{ $variant ?? 'danger' }}"
+              data-confirm-action="{{ $confirmAction ?? ($label ?? 'Confirmar') }}"
+          @endif>
         @csrf
         @if(($method ?? 'POST') !== 'POST')
             @method($method)

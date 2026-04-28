@@ -50,7 +50,10 @@
             @can('delete', $product)
                 <form method="POST"
                       action="{{ route('admin.products.destroy', $product) }}"
-                      onsubmit="return confirm('¿Eliminar este producto? Se podrá restaurar.')">
+                      data-confirm="¿Eliminar este producto? Podrás restaurarlo desde la papelera."
+                      data-confirm-title="Eliminar producto"
+                      data-confirm-action="Eliminar"
+                      data-confirm-variant="danger">
                     @csrf
                     @method('DELETE')
                     <button type="submit"

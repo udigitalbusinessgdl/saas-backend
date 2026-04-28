@@ -164,5 +164,9 @@
 
 </div>
 
+{{-- Modal global de confirmación. Sustituye al confirm() del navegador en
+     formularios destructivos (data-confirm). Handler en resources/js/app.js. --}}
+<x-confirm-modal />
+
 </body>
 </html>

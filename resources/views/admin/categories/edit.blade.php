@@ -51,7 +51,10 @@
             @can('delete', $category)
                 <form method="POST"
                       action="{{ route('admin.categories.destroy', $category) }}"
-                      onsubmit="return confirm('¿Eliminar esta categoría? Se podrá restaurar.')">
+                      data-confirm="¿Eliminar esta categoría? Podrás restaurarla desde la papelera."
+                      data-confirm-title="Eliminar categoría"
+                      data-confirm-action="Eliminar"
+                      data-confirm-variant="danger">
                     @csrf
                     @method('DELETE')
                     <button type="submit"

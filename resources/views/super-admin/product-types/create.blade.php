@@ -24,7 +24,7 @@
             <x-super-admin.product-type-form />
         </div>
 
-        <div class="form-card-footer">
+        <div class="form-card-footer form-card-footer-sticky">
             <a href="{{ route('super-admin.product-types.index') }}" class="btn-link">Cancelar</a>
             <button type="submit" class="btn-primary">Crear tipo</button>
         </div>
