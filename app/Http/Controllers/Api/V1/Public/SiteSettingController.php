@@ -29,6 +29,13 @@ class SiteSettingController extends Controller
         $social   = $this->socialLinks($settings->get('social.links')?->value);
         $flags    = $this->visibilityFlags($settings->get('visibility.flags')?->value);
 
+        // El frontend usa `enabled_modules` para decidir si renderiza CTAs
+        // (botón de lead en ficha de producto, sección de citas, etc.). Solo
+        // exponemos la lista de slugs — no leakeamos detalles del admin.
+        $tenant = app()->bound('tenant') ? app('tenant') : null;
+        $enabledModules = $tenant?->enabled_modules ?? [];
+        $enabledModules = is_array($enabledModules) ? array_values($enabledModules) : [];
+
         return response()->json([
             'data' => [
                 'phone'            => $phone,
@@ -36,6 +43,7 @@ class SiteSettingController extends Controller
                 'whatsapp'         => $whatsapp,
                 'social'           => $social,
                 'visibility_flags' => $flags,
+                'enabled_modules'  => $enabledModules,
             ],
         ]);
     }

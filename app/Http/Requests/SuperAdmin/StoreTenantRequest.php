@@ -15,15 +15,19 @@ class StoreTenantRequest extends FormRequest
 
     public function rules(): array
     {
-        $allowedModules = array_keys(config('modules.modules', []));
+        $allowedModules    = array_keys(config('modules.modules', []));
+        $allowedCurrencies = config('currencies.supported', ['MXN']);
 
         return [
             // ── Tenant ────────────────────────────────────────────────────────
-            'slug'          => ['required', 'string', 'max:80', 'regex:/^[a-z0-9-]+$/', Rule::unique('tenants', 'slug')],
-            'name'          => ['required', 'string', 'max:200'],
-            'status'        => ['required', Rule::in(['active', 'suspended', 'cancelled'])],
-            'primary_color' => ['required', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
-            'accent_color'  => ['required', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            'slug'             => ['required', 'string', 'max:80', 'regex:/^[a-z0-9-]+$/', Rule::unique('tenants', 'slug')],
+            'name'             => ['required', 'string', 'max:200'],
+            'status'           => ['required', Rule::in(['active', 'suspended', 'cancelled'])],
+            'primary_color'    => ['required', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            'accent_color'     => ['required', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            'default_currency' => ['required', Rule::in($allowedCurrencies)],
+            'product_type_ids'   => ['nullable', 'array'],
+            'product_type_ids.*' => ['integer', Rule::exists('product_types', 'id')],
 
             // Logo: archivo subido al bucket R2. Las reglas image+mimes cubren
             // jpg/png/webp/svg; el TenantBrandingService valida una segunda vez

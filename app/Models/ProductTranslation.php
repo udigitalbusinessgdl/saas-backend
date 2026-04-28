@@ -12,7 +12,6 @@ class ProductTranslation extends Model
         'lang_code',
         'name',
         'description',
-        'ingredients',
     ];
 
     public function product(): BelongsTo

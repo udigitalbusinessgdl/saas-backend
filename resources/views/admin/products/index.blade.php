@@ -14,19 +14,37 @@
 <div class="space-y-5">
 
     {{-- Cabecera --}}
-    <div class="flex items-center justify-between">
+    <div class="flex items-center justify-between gap-4">
         <div>
             <h1 class="page-title">Productos</h1>
             <p class="page-subtitle">{{ $products->total() }} registros en total</p>
         </div>
-        @can('create', \App\Models\Product::class)
-            <a href="{{ route('admin.products.create') }}" class="btn-tenant">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
-                </svg>
-                Nuevo producto
-            </a>
-        @endcan
+        <div class="flex items-center gap-3">
+            {{-- Filtro por tipo: solo se muestra si el tenant tiene >1 tipo asignado. --}}
+            @if($tenantTypes->count() > 1)
+                <form method="GET" action="{{ route('admin.products.index') }}" class="inline-flex">
+                    <select name="type" onchange="this.form.submit()"
+                            class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700
+                                   shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <option value="">Todos los tipos</option>
+                        @foreach($tenantTypes as $pt)
+                            <option value="{{ $pt->slug }}" @selected($typeFilter === $pt->slug)>
+                                {{ $pt->label }}
+                            </option>
+                        @endforeach
+                    </select>
+                </form>
+            @endif
+
+            @can('create', \App\Models\Product::class)
+                <a href="{{ route('admin.products.create') }}" class="btn-tenant">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                    </svg>
+                    Nuevo producto
+                </a>
+            @endcan
+        </div>
     </div>
 
     <div class="data-table-wrap">

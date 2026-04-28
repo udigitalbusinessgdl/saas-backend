@@ -2,9 +2,13 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\AppointmentStatus;
 use App\Enums\ContentStatus;
+use App\Enums\LeadStatus;
 use App\Enums\OrderStatus;
 use App\Http\Controllers\Controller;
+use App\Models\Appointment;
+use App\Models\Lead;
 use App\Models\MediaAsset;
 use App\Models\Order;
 use App\Models\Product;
@@ -16,6 +20,8 @@ class DashboardController extends Controller
 {
     public function index(): View
     {
+        $tenant = app('tenant');
+
         $stats = [
             'categories'  => ProductCategory::whereNull('deleted_at')->count(),
             'products'    => Product::whereNull('deleted_at')->count(),
@@ -31,6 +37,9 @@ class DashboardController extends Controller
             'orders_total'      => Order::count(),
             'orders_unattended' => Order::whereIn('status', collect(OrderStatus::unattendedStatuses())->map->value)->count(),
             'orders_today'      => Order::whereDate('pickup_at', today())->whereNotIn('status', ['cancelled', 'refunded', 'payment_failed'])->count(),
+            // CRM: solo se calculan si el módulo está activo para el tenant.
+            'leads_new'            => $tenant?->hasModule('leads') ? Lead::where('status', LeadStatus::New_)->count() : 0,
+            'appointments_pending' => $tenant?->hasModule('appointments') ? Appointment::where('status', AppointmentStatus::Pending)->count() : 0,
         ];
 
         $recentUnattendedOrders = Order::whereIn('status', collect(OrderStatus::unattendedStatuses())->map->value)

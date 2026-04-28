@@ -162,13 +162,20 @@
                     'rows'  => 4,
                 ])
 
-                @include('admin.partials._form-group', [
-                    'name'  => 'ingredients',
-                    'label' => 'Ingredientes',
-                    'type'  => 'textarea',
-                    'value' => old('ingredients', $product->esTranslation?->ingredients),
-                    'rows'  => 2,
-                ])
+                {{-- Tipo del producto (read-only) + atributos dinámicos --}}
+                @if($type)
+                    <div class="rounded-lg border border-slate-200 bg-slate-50/40 p-4">
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="text-sm font-semibold text-slate-700">
+                                Atributos de {{ $type->singular_label ?: $type->label }}
+                            </h3>
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-white border border-slate-200 text-xs text-slate-500">
+                                Tipo: {{ $type->label }} <span class="text-slate-300 ml-1">·</span> <span class="font-mono ml-1">{{ $type->slug }}</span>
+                            </span>
+                        </div>
+                        <x-admin.product-attribute-fields :type="$type" :values="$product->attributes ?? []" />
+                    </div>
+                @endif
 
                 @include('admin.partials._form-group', [
                     'name'  => 'sku',

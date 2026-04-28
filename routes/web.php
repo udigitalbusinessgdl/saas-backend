@@ -1,8 +1,10 @@
 <?php
 
+use App\Http\Controllers\Admin\AppointmentController;
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\PasswordResetController;
 use App\Http\Controllers\Admin\BlogPostController;
+use App\Http\Controllers\Admin\LeadController;
 use App\Http\Controllers\Admin\CollaboratorController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\GalleryController;
@@ -24,6 +26,7 @@ use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\SuperAdmin\DashboardController as SuperAdminDashboardController;
 use App\Http\Controllers\SuperAdmin\ImpersonationController;
 use App\Http\Controllers\SuperAdmin\ProfileController as SuperAdminProfileController;
+use App\Http\Controllers\SuperAdmin\ProductTypeController as SuperAdminProductTypeController;
 use App\Http\Controllers\SuperAdmin\TenantController as SuperAdminTenantController;
 use App\Http\Controllers\SuperAdmin\UserController as SuperAdminUserController;
 use Illuminate\Support\Facades\Route;
@@ -195,6 +198,22 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             Route::get('integrations/smtp',   [SmtpIntegrationController::class, 'edit'])->name('integrations.smtp.edit');
             Route::put('integrations/smtp',   [SmtpIntegrationController::class, 'update'])->name('integrations.smtp.update');
         });
+
+        // ── CRM — Leads ─────────────────────────────────────────────────────
+        Route::middleware('module:leads')->group(function (): void {
+            Route::get('leads',                          [LeadController::class, 'index'])->name('leads.index');
+            Route::get('leads/{lead}',                   [LeadController::class, 'show'])->name('leads.show');
+            Route::post('leads/{lead}/transition',       [LeadController::class, 'transition'])->name('leads.transition');
+            Route::delete('leads/{lead}',                [LeadController::class, 'destroy'])->name('leads.destroy');
+        });
+
+        // ── CRM — Citas ─────────────────────────────────────────────────────
+        Route::middleware('module:appointments')->group(function (): void {
+            Route::get('appointments',                          [AppointmentController::class, 'index'])->name('appointments.index');
+            Route::get('appointments/{appointment}',            [AppointmentController::class, 'show'])->name('appointments.show');
+            Route::post('appointments/{appointment}/transition',[AppointmentController::class, 'transition'])->name('appointments.transition');
+            Route::delete('appointments/{appointment}',         [AppointmentController::class, 'destroy'])->name('appointments.destroy');
+        });
     });
 });
 
@@ -223,6 +242,14 @@ Route::prefix('super-admin')
             ->name('impersonation.enter');
         Route::post('impersonation/exit', [ImpersonationController::class, 'exit'])
             ->name('impersonation.exit');
+
+        // ── Tipos de producto (catálogo global, asignable a tenants) ────────
+        Route::get('product-types',                    [SuperAdminProductTypeController::class, 'index'])->name('product-types.index');
+        Route::get('product-types/create',             [SuperAdminProductTypeController::class, 'create'])->name('product-types.create');
+        Route::post('product-types',                   [SuperAdminProductTypeController::class, 'store'])->name('product-types.store');
+        Route::get('product-types/{product_type}/edit',[SuperAdminProductTypeController::class, 'edit'])->name('product-types.edit');
+        Route::put('product-types/{product_type}',     [SuperAdminProductTypeController::class, 'update'])->name('product-types.update');
+        Route::delete('product-types/{product_type}',  [SuperAdminProductTypeController::class, 'destroy'])->name('product-types.destroy');
 
         // ── Super-admins (cross-tenant users con bypass total) ──────────────
         Route::get('users',                          [SuperAdminUserController::class, 'index'])->name('users.index');

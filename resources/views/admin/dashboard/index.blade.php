@@ -20,6 +20,52 @@
         </span>
     </h1>
 
+    {{-- ── CRM: Leads y citas pendientes (solo si módulo activo) ───────────── --}}
+    @php
+        $hasLeads = tenant()?->hasModule('leads') ?? false;
+        $hasAppointments = tenant()?->hasModule('appointments') ?? false;
+    @endphp
+
+    @if($hasLeads || $hasAppointments)
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            @if($hasLeads)
+                <a href="{{ route('admin.leads.index', ['status' => 'new']) }}"
+                   class="block bg-white border border-slate-200 rounded-xl p-5 hover:shadow-md transition-shadow group">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-1">Leads sin contactar</p>
+                            <p class="text-3xl font-bold {{ ($stats['leads_new'] ?? 0) > 0 ? 'text-indigo-600' : 'text-slate-900' }}">
+                                {{ $stats['leads_new'] ?? 0 }}
+                            </p>
+                            <p class="text-xs text-indigo-500 mt-2 group-hover:underline">Ver listado →</p>
+                        </div>
+                        <svg class="w-10 h-10 text-slate-300" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/>
+                        </svg>
+                    </div>
+                </a>
+            @endif
+
+            @if($hasAppointments)
+                <a href="{{ route('admin.appointments.index', ['status' => 'pending']) }}"
+                   class="block bg-white border border-slate-200 rounded-xl p-5 hover:shadow-md transition-shadow group">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-1">Citas pendientes</p>
+                            <p class="text-3xl font-bold {{ ($stats['appointments_pending'] ?? 0) > 0 ? 'text-indigo-600' : 'text-slate-900' }}">
+                                {{ $stats['appointments_pending'] ?? 0 }}
+                            </p>
+                            <p class="text-xs text-indigo-500 mt-2 group-hover:underline">Ver listado →</p>
+                        </div>
+                        <svg class="w-10 h-10 text-slate-300" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                        </svg>
+                    </div>
+                </a>
+            @endif
+        </div>
+    @endif
+
     {{-- ── Pedidos sin atender (card prominente) ───────────────────────────── --}}
     @if(($stats['orders_unattended'] ?? 0) > 0)
         <a href="{{ route('admin.orders.index', ['status' => 'paid']) }}"

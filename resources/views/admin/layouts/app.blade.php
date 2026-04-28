@@ -69,6 +69,20 @@
                     'visible' => $hasModule('orders'),
                 ],
                 [
+                    'label'   => 'Leads',
+                    'href'    => $hasModule('leads') ? route('admin.leads.index') : '#',
+                    'active'  => request()->routeIs('admin.leads.*'),
+                    'icon'    => 'M15 19l-7-7 7-7M9 12h12',
+                    'visible' => $canManageUsers && $hasModule('leads'),
+                ],
+                [
+                    'label'   => 'Citas',
+                    'href'    => $hasModule('appointments') ? route('admin.appointments.index') : '#',
+                    'active'  => request()->routeIs('admin.appointments.*'),
+                    'icon'    => 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z',
+                    'visible' => $canManageUsers && $hasModule('appointments'),
+                ],
+                [
                     'label'   => 'Usuarios',
                     'href'    => $hasModule('users') ? route('admin.users.index') : '#',
                     'active'  => request()->routeIs('admin.users.*'),

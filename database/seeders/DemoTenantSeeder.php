@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Enums\UserRole;
+use App\Models\ProductType;
 use App\Models\Tenant;
 use App\Models\TenantUser;
 use App\Models\User;
@@ -60,5 +61,12 @@ class DemoTenantSeeder extends Seeder
         );
 
         $this->command->info("Tenant admin asignado: {$email} → {$tenant->slug}");
+
+        // Asignar tipo "cake" al tenant demo (sembrado por ProductTypeSeeder).
+        // syncWithoutDetaching: idempotente — si ya está, no duplica.
+        if ($cakeType = ProductType::where('slug', 'cake')->first()) {
+            $tenant->productTypes()->syncWithoutDetaching([$cakeType->id]);
+            $this->command->info("ProductType '{$cakeType->slug}' asignado al tenant demo.");
+        }
     }
 }

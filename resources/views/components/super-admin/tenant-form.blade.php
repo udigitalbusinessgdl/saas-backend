@@ -3,18 +3,23 @@
 @php
     $defaultModules = array_keys(config('modules.modules', []));
     $values = [
-        'slug'            => old('slug', $tenant?->slug),
-        'name'            => old('name', $tenant?->name),
-        'status'          => old('status', $tenant?->status ?? 'active'),
-        'primary_color'   => old('primary_color', $tenant?->primary_color ?? '#111827'),
-        'accent_color'    => old('accent_color', $tenant?->accent_color ?? '#f59e0b'),
-        'logo_url'        => $tenant?->logo_url,
+        'slug'             => old('slug', $tenant?->slug),
+        'name'             => old('name', $tenant?->name),
+        'status'           => old('status', $tenant?->status ?? 'active'),
+        'primary_color'    => old('primary_color', $tenant?->primary_color ?? '#111827'),
+        'accent_color'     => old('accent_color', $tenant?->accent_color ?? '#f59e0b'),
+        'logo_url'         => $tenant?->logo_url,
+        'default_currency' => old('default_currency', $tenant?->default_currency ?? 'MXN'),
         // Si el tenant existe usa sus módulos guardados; si es nuevo, todos
         // habilitados por default. old() prevalece sobre tenant tras error.
-        'enabled_modules' => old('enabled_modules', $tenant?->enabled_modules ?? $defaultModules),
+        'enabled_modules'  => old('enabled_modules', $tenant?->enabled_modules ?? $defaultModules),
+        // Tipos asignados (IDs). Si tenant existe, lo carga de la pivot.
+        'product_type_ids' => old('product_type_ids', $tenant?->productTypes->pluck('id')->all() ?? []),
     ];
     $modulesCatalog = config('modules.modules', []);
     $groupsCatalog  = config('modules.groups', []);
+    $availableTypes = \App\Models\ProductType::orderBy('label')->get();
+    $supportedCurrencies = config('currencies.supported', ['MXN', 'USD', 'EUR']);
 @endphp
 
 {{-- ── Identidad ───────────────────────────────────────────────────────────── --}}
@@ -121,6 +126,69 @@
         <p class="form-help">JPG, PNG, WebP o SVG. Máximo 2 MB. Se sube al bucket R2 del backend.</p>
         @error('logo_file') <p class="form-error">{{ $message }}</p> @enderror
         @error('remove_logo') <p class="form-error">{{ $message }}</p> @enderror
+    </div>
+</div>
+
+{{-- ── Tipos de producto ───────────────────────────────────────────────────── --}}
+<div class="form-card-section">
+    <div>
+        <h3 class="form-card-section-title">Tipos de producto</h3>
+        <p class="form-card-section-subtitle">
+            Selecciona qué tipos de producto puede gestionar este tenant. Si solo elige uno,
+            su admin no verá selector — los productos heredan ese tipo automáticamente.
+            Si ya tiene productos de un tipo, no podrás desasignarlo.
+        </p>
+    </div>
+
+    @if($availableTypes->isEmpty())
+        <div class="bg-amber-50 border border-amber-200 text-amber-800 text-sm px-4 py-3 rounded-lg">
+            No hay tipos de producto definidos.
+            <a href="{{ route('super-admin.product-types.create') }}" class="underline">Crea uno aquí</a>
+            antes de asignar tipos a un tenant.
+        </div>
+    @else
+        <div class="space-y-2">
+            @foreach($availableTypes as $pt)
+                <label class="flex items-start gap-3 px-3 py-2.5 rounded-md border border-slate-200 hover:bg-slate-50 cursor-pointer">
+                    <input type="checkbox" name="product_type_ids[]" value="{{ $pt->id }}"
+                           @checked(in_array($pt->id, $values['product_type_ids'] ?? [], false))
+                           class="mt-0.5 rounded border-slate-300">
+                    <span class="flex-1">
+                        <span class="text-sm font-medium text-slate-800">{{ $pt->label }}</span>
+                        <span class="text-xs text-slate-500 font-mono ml-2">{{ $pt->slug }}</span>
+                        @if(! empty($pt->attributes_schema))
+                            <div class="text-xs text-slate-500 mt-0.5">
+                                {{ count($pt->attributes_schema) }} atributo(s):
+                                {{ collect($pt->attributes_schema)->pluck('label')->take(4)->join(', ') }}{{ count($pt->attributes_schema) > 4 ? '…' : '' }}
+                            </div>
+                        @endif
+                    </span>
+                </label>
+            @endforeach
+        </div>
+        @error('product_type_ids') <p class="form-error">{{ $message }}</p> @enderror
+        @error('product_type_ids.*') <p class="form-error">{{ $message }}</p> @enderror
+    @endif
+</div>
+
+{{-- ── Moneda por defecto ──────────────────────────────────────────────────── --}}
+<div class="form-card-section">
+    <div>
+        <h3 class="form-card-section-title">Moneda por defecto</h3>
+        <p class="form-card-section-subtitle">
+            Pre-llena el selector de moneda al crear/editar precios de productos.
+            El tenant puede elegir otra moneda producto por producto.
+        </p>
+    </div>
+
+    <div class="max-w-xs">
+        <label class="form-label">Moneda</label>
+        <select name="default_currency" required class="form-select">
+            @foreach($supportedCurrencies as $code)
+                <option value="{{ $code }}" @selected($values['default_currency'] === $code)>{{ $code }}</option>
+            @endforeach
+        </select>
+        @error('default_currency') <p class="form-error">{{ $message }}</p> @enderror
     </div>
 </div>
 

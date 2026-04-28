@@ -25,6 +25,8 @@ return [
     'modules' => [
         'orders'          => ['label' => 'Pedidos',                'route_prefix' => 'admin.orders.*'],
         'promotions'      => ['label' => 'Promociones',            'route_prefix' => 'admin.promotions.*'],
+        'leads'           => ['label' => 'Leads',                  'route_prefix' => 'admin.leads.*'],
+        'appointments'    => ['label' => 'Citas',                  'route_prefix' => 'admin.appointments.*'],
         'integrations'    => ['label' => 'Integraciones',          'route_prefix' => 'admin.integrations.*'],
         'categories'      => ['label' => 'Categorías',             'route_prefix' => 'admin.categories.*'],
         'products'        => ['label' => 'Productos',              'route_prefix' => 'admin.products.*'],
@@ -44,6 +46,10 @@ return [
         'sales' => [
             'label'   => 'Ventas',
             'modules' => ['orders', 'promotions'],
+        ],
+        'crm' => [
+            'label'   => 'CRM',
+            'modules' => ['leads', 'appointments'],
         ],
         'settings_integrations' => [
             'label'   => 'Configuraciones e Integraciones',

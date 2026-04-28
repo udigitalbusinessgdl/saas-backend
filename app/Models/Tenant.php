@@ -21,6 +21,7 @@ class Tenant extends Model
         'logo_url',
         'settings',
         'enabled_modules',
+        'default_currency',
     ];
 
     protected function casts(): array
@@ -43,6 +44,23 @@ class Tenant extends Model
     public function tenantUsers(): HasMany
     {
         return $this->hasMany(TenantUser::class);
+    }
+
+    /**
+     * Tipos de producto asignados al tenant. Multi-tipo soportado desde MVP.
+     */
+    public function productTypes(): BelongsToMany
+    {
+        return $this->belongsToMany(ProductType::class, 'tenant_product_types')
+            ->withTimestamps();
+    }
+
+    /**
+     * ¿El tenant tiene asignado el tipo identificado por slug?
+     */
+    public function hasProductType(string $slug): bool
+    {
+        return $this->productTypes()->where('slug', $slug)->exists();
     }
 
     // ─── Status helpers ───────────────────────────────────────────────────────

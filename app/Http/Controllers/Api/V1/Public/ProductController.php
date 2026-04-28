@@ -14,7 +14,7 @@ class ProductController extends Controller
     public function index(Request $request): JsonResponse
     {
         // Contract guarantee: only return products that have a Spanish translation with a non-empty name.
-        $products = Product::with(['esTranslation', 'currentPrice', 'category.esTranslation', 'galleryImages'])
+        $products = Product::with(['esTranslation', 'currentPrice', 'category.esTranslation', 'galleryImages', 'productType'])
             ->where('status', ContentStatus::Published)
             ->whereHas('esTranslation', fn ($q) => $q->whereNotNull('name')->where('name', '!=', ''))
             ->when($request->category, fn ($q, $slug) => $q->whereHas('category', fn ($c) => $c->where('slug', $slug)))
@@ -37,7 +37,7 @@ class ProductController extends Controller
 
     public function show(string $slug): JsonResponse
     {
-        $product = Product::with(['esTranslation', 'currentPrice', 'category.esTranslation', 'galleryImages'])
+        $product = Product::with(['esTranslation', 'currentPrice', 'category.esTranslation', 'galleryImages', 'productType'])
             ->where('status', ContentStatus::Published)
             ->whereHas('esTranslation', fn ($q) => $q->whereNotNull('name')->where('name', '!=', ''))
             ->where('slug', $slug)
@@ -78,7 +78,6 @@ class ProductController extends Controller
             'sku'            => $product->sku,
             'name'           => $product->esTranslation?->name,
             'description'    => $product->esTranslation?->description,
-            'ingredients'    => $product->esTranslation?->ingredients,
             'image_path'     => $product->image_path,
             'featured_image' => $featuredImage,
             'images'         => $images,
@@ -87,6 +86,13 @@ class ProductController extends Controller
                 'slug' => $product->category->slug,
                 'name' => $product->category->esTranslation?->name,
             ] : null,
+            'type' => $product->productType ? [
+                'slug'  => $product->productType->slug,
+                'label' => $product->productType->label,
+            ] : null,
+            // Atributos específicos del tipo. El frontend los interpreta
+            // según el contexto del tenant. Estructura: { key => value }.
+            'attributes' => $product->attributes ?? new \stdClass(),
             'price' => $cp ? [
                 'amount'        => (float) $cp->price_amount,
                 'currency_code' => $cp->currency_code,

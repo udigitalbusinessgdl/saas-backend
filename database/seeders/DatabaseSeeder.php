@@ -20,6 +20,7 @@ class DatabaseSeeder extends Seeder
     {
         $this->call([
             SuperAdminUserSeeder::class,
+            ProductTypeSeeder::class,   // antes de tenant: el tenant demo se asigna a un tipo.
             DemoTenantSeeder::class,
         ]);
     }

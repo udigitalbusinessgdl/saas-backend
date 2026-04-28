@@ -9,36 +9,56 @@ use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Services\Product\ProductService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class ProductController extends Controller
 {
     public function __construct(private readonly ProductService $service) {}
 
-    public function index(): View
+    public function index(Request $request): View
     {
         $this->authorize('viewAny', Product::class);
 
+        $tenant       = app('tenant');
+        $tenantTypes  = $tenant->productTypes()->orderBy('label')->get();
+        $typeFilter   = $request->query('type');
+
         $products = Product::withTrashed()
-            ->with('esTranslation', 'category.esTranslation')
-            ->withTrashed()
+            ->with('esTranslation', 'category.esTranslation', 'productType')
+            ->when($typeFilter, fn ($q, $slug) => $q->whereHas('productType', fn ($t) => $t->where('slug', $slug)))
             ->orderBy('sort_order')
             ->orderByDesc('created_at')
-            ->paginate(20);
+            ->paginate(20)
+            ->withQueryString();
 
-        return view('admin.products.index', compact('products'));
+        return view('admin.products.index', compact('products', 'tenantTypes', 'typeFilter'));
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
         $this->authorize('create', Product::class);
+
+        $tenant      = app('tenant');
+        $tenantTypes = $tenant->productTypes()->orderBy('label')->get();
+
+        // Si solo hay un tipo asignado, lo seleccionamos automáticamente.
+        // Si hay varios, esperamos `?product_type_id=X` (después del paso 1
+        // del selector); si no llega aún, $type queda null y la vista
+        // muestra el selector intermedio.
+        if ($tenantTypes->count() === 1) {
+            $type = $tenantTypes->first();
+        } else {
+            $typeId = $request->query('product_type_id');
+            $type   = $typeId ? $tenantTypes->where('id', (int) $typeId)->first() : null;
+        }
 
         $categories = ProductCategory::with('esTranslation')
             ->whereNull('deleted_at')
             ->orderBy('sort_order')
             ->get();
 
-        return view('admin.products.create', compact('categories'));
+        return view('admin.products.create', compact('categories', 'tenantTypes', 'type'));
     }
 
     public function store(StoreProductRequest $request): RedirectResponse
@@ -61,14 +81,16 @@ class ProductController extends Controller
     {
         $this->authorize('update', $product);
 
-        $product->load('esTranslation', 'category');
+        $product->load('esTranslation', 'category', 'productType');
 
         $categories = ProductCategory::with('esTranslation')
             ->whereNull('deleted_at')
             ->orderBy('sort_order')
             ->get();
 
-        return view('admin.products.edit', compact('product', 'categories'));
+        $type = $product->productType;
+
+        return view('admin.products.edit', compact('product', 'categories', 'type'));
     }
 
     public function update(UpdateProductRequest $request, Product $product): RedirectResponse

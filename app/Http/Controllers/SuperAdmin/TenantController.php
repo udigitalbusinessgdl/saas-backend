@@ -74,13 +74,18 @@ class TenantController extends Controller
         // rollback que borre la cuenta — flagear errores no críticos al user.
         $result = DB::transaction(function () use ($data, $adminPassword, $request) {
             $tenant = Tenant::create([
-                'slug'            => $data['slug'],
-                'name'            => $data['name'],
-                'status'          => $data['status'],
-                'primary_color'   => $data['primary_color'],
-                'accent_color'    => $data['accent_color'],
-                'enabled_modules' => $this->sanitizedModules($data['enabled_modules'] ?? []),
+                'slug'             => $data['slug'],
+                'name'             => $data['name'],
+                'status'           => $data['status'],
+                'primary_color'    => $data['primary_color'],
+                'accent_color'     => $data['accent_color'],
+                'default_currency' => $data['default_currency'] ?? config('currencies.default', 'MXN'),
+                'enabled_modules'  => $this->sanitizedModules($data['enabled_modules'] ?? []),
             ]);
+
+            // Sincroniza tipos de producto asignados al tenant (vía pivote).
+            // Tenant nuevo: sin productos previos, sync directo.
+            $tenant->productTypes()->sync($data['product_type_ids'] ?? []);
 
             $adminUser = $this->users->createTenantUser(
                 tenant: $tenant,
@@ -144,15 +149,46 @@ class TenantController extends Controller
     {
         $data = $request->validated();
 
+        // Política: no se puede DESASIGNAR un tipo si el tenant tiene productos
+        // de ese tipo. Si se intenta, devolvemos error con detalle.
+        $newTypeIds      = collect($data['product_type_ids'] ?? [])->map(fn ($id) => (int) $id)->all();
+        $currentTypeIds  = $tenant->productTypes()->pluck('product_types.id')->all();
+        $removingTypeIds = array_diff($currentTypeIds, $newTypeIds);
+
+        if (! empty($removingTypeIds)) {
+            $blockedTypeIds = \App\Models\Product::query()
+                ->where('tenant_id', $tenant->id)
+                ->whereIn('product_type_id', $removingTypeIds)
+                ->pluck('product_type_id')
+                ->unique()
+                ->values()
+                ->all();
+
+            if (! empty($blockedTypeIds)) {
+                $blockedLabels = \App\Models\ProductType::whereIn('id', $blockedTypeIds)
+                    ->pluck('label')->join(', ');
+
+                return back()
+                    ->withInput()
+                    ->withErrors(['product_type_ids' =>
+                        "No puedes desasignar el tipo: {$blockedLabels}. ".
+                        "Hay productos del tenant con ese tipo. Borra/archiva los productos primero."]);
+            }
+        }
+
         // Campos básicos (sin logo_url; el branding service lo persiste).
         $tenant->update([
-            'slug'            => $data['slug'],
-            'name'            => $data['name'],
-            'status'          => $data['status'],
-            'primary_color'   => $data['primary_color'],
-            'accent_color'    => $data['accent_color'],
-            'enabled_modules' => $this->sanitizedModules($data['enabled_modules'] ?? []),
+            'slug'             => $data['slug'],
+            'name'             => $data['name'],
+            'status'           => $data['status'],
+            'primary_color'    => $data['primary_color'],
+            'accent_color'     => $data['accent_color'],
+            'default_currency' => $data['default_currency'] ?? $tenant->default_currency,
+            'enabled_modules'  => $this->sanitizedModules($data['enabled_modules'] ?? []),
         ]);
+
+        // Sincroniza tipos asignados después de validar bloqueo.
+        $tenant->productTypes()->sync($newTypeIds);
 
         // Orden importante: si llegan ambos `logo_file` y `remove_logo=1`, el
         // upload prevalece — el service borra el viejo automáticamente. Si

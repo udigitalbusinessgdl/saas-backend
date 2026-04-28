@@ -31,26 +31,27 @@ class ProductService
 
             $product = Product::create([
                 'product_category_id' => $data['product_category_id'] ?? null,
+                'product_type_id'     => $data['product_type_id'] ?? null,
                 'slug'                => $slug,
                 'sku'                 => $data['sku'] ?? null,
                 // price no se escribe directamente; pasa por PricingService
                 'status'              => ContentStatus::Draft,
                 'sort_order'          => (int) ($data['sort_order'] ?? 0),
                 'image_path'          => $data['image_path'] ?? null,
+                'attributes'          => $data['attributes'] ?? null,
             ]);
 
             $product->translations()->create([
                 'lang_code'   => 'es',
                 'name'        => $data['name'],
                 'description' => $data['description'] ?? null,
-                'ingredients' => $data['ingredients'] ?? null,
             ]);
 
             // Si se proporcionó un precio inicial, registrarlo en el historial.
             if (isset($data['price']) && $data['price'] !== null && (float) $data['price'] > 0) {
                 $this->pricing->setCurrent($product, [
                     'price_amount'  => $data['price'],
-                    'currency_code' => 'MXN',
+                    'currency_code' => $data['currency_code'] ?? config('currencies.default', 'MXN'),
                     'created_by'    => $data['created_by'] ?? null,
                 ]);
             }
@@ -89,11 +90,15 @@ class ProductService
 
             $product->update([
                 'product_category_id' => $data['product_category_id'] ?? $product->product_category_id,
+                // product_type_id NO se actualiza desde update — el tipo es
+                // fijo post-creación. Si se quiere cambiar, hay que crear un
+                // nuevo producto. Decisión registrada en docs/mvp1/0014-product-types.md.
                 'slug'                => $slug,
                 'sku'                 => $data['sku'] ?? $product->sku,
                 // price no se escribe directamente; cambios de precio usan la pestaña Precios
                 'sort_order'          => (int) ($data['sort_order'] ?? $product->sort_order),
                 'image_path'          => $data['image_path'] ?? $product->image_path,
+                'attributes'          => array_key_exists('attributes', $data) ? $data['attributes'] : $product->attributes,
             ]);
 
             $product->translations()->updateOrCreate(
@@ -101,7 +106,6 @@ class ProductService
                 [
                     'name'        => $data['name'],
                     'description' => $data['description'] ?? null,
-                    'ingredients' => $data['ingredients'] ?? null,
                 ],
             );
 

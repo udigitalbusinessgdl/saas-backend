@@ -21,6 +21,7 @@ class Product extends Model
 
     protected $fillable = [
         'product_category_id',
+        'product_type_id',
         'slug',
         'sku',
         'price',
@@ -28,6 +29,7 @@ class Product extends Model
         'sort_order',
         'published_at',
         'image_path',
+        'attributes',
     ];
 
     protected function casts(): array
@@ -37,10 +39,16 @@ class Product extends Model
             'published_at' => 'datetime',
             'price'        => 'decimal:2',
             'sort_order'   => 'integer',
+            'attributes'   => 'array',
         ];
     }
 
     // ─── Relationships ────────────────────────────────────────────────────────
+
+    public function productType(): BelongsTo
+    {
+        return $this->belongsTo(ProductType::class);
+    }
 
     public function translations(): HasMany
     {
@@ -97,4 +105,20 @@ class Product extends Model
     public function isDraft(): bool      { return $this->status === ContentStatus::Draft; }
     public function isPublished(): bool  { return $this->status === ContentStatus::Published; }
     public function isArchived(): bool   { return $this->status === ContentStatus::Archived; }
+
+    /**
+     * Lee un atributo del JSON `attributes` (los específicos del tipo).
+     *
+     * Se llama `attr` y NO `attribute` para evitar colisión con la propiedad
+     * interna `Model::$attributes` (el bag de columnas) y con el contrato
+     * de accessors `getXAttribute`. Ejemplos:
+     *   $product->attr('ingredients')
+     *   $product->attr('servings', 0)
+     */
+    public function attr(string $key, mixed $default = null): mixed
+    {
+        $bag = $this->getAttribute('attributes') ?? [];
+
+        return $bag[$key] ?? $default;
+    }
 }

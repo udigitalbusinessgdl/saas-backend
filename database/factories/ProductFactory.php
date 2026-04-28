@@ -25,6 +25,8 @@ class ProductFactory extends Factory
             'status'              => ContentStatus::Draft,
             'sort_order'          => fake()->numberBetween(0, 20),
             'product_category_id' => null,
+            'product_type_id'     => null,
+            'attributes'          => null,
         ];
     }
 
@@ -35,7 +37,6 @@ class ProductFactory extends Factory
                 'lang_code'   => 'es',
                 'name'        => $name ?? fake()->words(3, true),
                 'description' => fake()->optional()->paragraph(),
-                'ingredients' => fake()->optional()->sentence(),
             ]);
         });
     }

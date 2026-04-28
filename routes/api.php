@@ -1,10 +1,12 @@
 <?php
 
+use App\Http\Controllers\Api\V1\Public\AppointmentController;
 use App\Http\Controllers\Api\V1\Public\BlogPostController;
 use App\Http\Controllers\Api\V1\Public\CategoryController;
 use App\Http\Controllers\Api\V1\Public\CheckoutConfigController;
 use App\Http\Controllers\Api\V1\Public\CollaboratorController;
 use App\Http\Controllers\Api\V1\Public\GalleryController;
+use App\Http\Controllers\Api\V1\Public\LeadController;
 use App\Http\Controllers\Api\V1\Public\LocationController;
 use App\Http\Controllers\Api\V1\Public\OrderController;
 use App\Http\Controllers\Api\V1\Public\ProductController;
@@ -68,6 +70,18 @@ Route::prefix('v1')->name('api.v1.')->middleware(['throttle:60,1', 'tenant.heade
         Route::post('orders',                        [OrderController::class, 'store'])->name('orders.store');
         Route::get('orders/by-payment-intent/{pi}',  [OrderController::class, 'lookup'])->name('orders.lookup');
         Route::get('orders/{pickup_code}',           [OrderController::class, 'show'])->name('orders.show');
+    });
+
+    // ── CRM público (capture de leads y citas) ──────────────────────────────
+    // Throttle más agresivo que el resto: estos endpoints son escritura,
+    // imán de spam. Honeypot adicional dentro del controller para tirar
+    // bots silenciosamente con 201 fake.
+    Route::middleware(['throttle:5,1', 'module:leads'])->group(function () {
+        Route::post('leads', [LeadController::class, 'store'])->name('leads.store');
+    });
+
+    Route::middleware(['throttle:5,1', 'module:appointments'])->group(function () {
+        Route::post('appointments', [AppointmentController::class, 'store'])->name('appointments.store');
     });
 });
 
