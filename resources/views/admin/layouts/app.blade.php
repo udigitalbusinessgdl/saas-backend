@@ -15,16 +15,33 @@
             --tenant-accent:  {{ tenant()?->accent_color  ?? '#f59e0b' }};
         }
     </style>
+
+    {{-- Aplica el estado del sidebar ANTES del primer paint para evitar
+         flash de "expandido → colapsado" en cada navegación. --}}
+    <script>
+        (function () {
+            try {
+                if (localStorage.getItem('admin-sidebar:collapsed') === '1') {
+                    document.documentElement.classList.add('sidebar-collapsed');
+                }
+            } catch (e) {}
+        })();
+    </script>
 </head>
 <body class="h-full bg-slate-50 font-sans antialiased">
 
 <div class="flex h-screen overflow-hidden">
 
     {{-- ── Sidebar (con primary_color del tenant) ──────────────────────────── --}}
-    <aside class="w-64 shrink-0 flex flex-col" style="background-color: var(--tenant-primary)">
+    {{-- Nota: el ancho se controla via [data-sidebar] en app.css (no usar w-64
+         de Tailwind aquí, las utilities de Tailwind v4 viven en @layer utilities
+         y ganan a las reglas de @layer components — el toggle no funcionaría). --}}
+    <aside data-sidebar
+           class="shrink-0 flex flex-col"
+           style="background-color: var(--tenant-primary)">
 
         {{-- Logo / Marca --}}
-        <div class="h-16 flex items-center px-6 border-b border-white/10">
+        <div class="sidebar-brand-wrap h-16 flex items-center px-6 border-b border-white/10">
             <a href="{{ route('admin.dashboard') }}"
                class="flex items-center gap-3 text-white font-semibold text-base tracking-tight leading-tight min-w-0">
                 @if(tenant()?->logo_url)
@@ -32,12 +49,12 @@
                          alt="{{ tenant()->name }}"
                          class="h-8 w-8 rounded object-contain bg-white/10 shrink-0">
                 @endif
-                <span class="truncate">{{ tenant()?->name ?? config('app.name') }}</span>
+                <span class="sidebar-label truncate">{{ tenant()?->name ?? config('app.name') }}</span>
             </a>
         </div>
 
         {{-- Navegación --}}
-        <nav class="flex-1 py-5 px-3 space-y-0.5 overflow-y-auto">
+        <nav class="sidebar-nav flex-1 py-5 px-3 space-y-0.5 overflow-y-auto">
 
             @php
             // Orden pedido por founder: Dashboard, Pedidos, Usuarios, Categorías,
@@ -72,7 +89,8 @@
                     'label'   => 'Leads',
                     'href'    => $hasModule('leads') ? route('admin.leads.index') : '#',
                     'active'  => request()->routeIs('admin.leads.*'),
-                    'icon'    => 'M15 19l-7-7 7-7M9 12h12',
+                    // user-plus (prospecto): silueta + signo "+", semántica CRM estándar.
+                    'icon'    => 'M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z',
                     'visible' => $canManageUsers && $hasModule('leads'),
                 ],
                 [
@@ -175,13 +193,14 @@
 
             @foreach($items as $item)
                 <a href="{{ $item['href'] }}"
-                   class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors text-white/70 hover:bg-white/10 hover:text-white"
+                   title="{{ $item['label'] }}"
+                   class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors text-white/70 hover:bg-white/10 hover:text-white"
                    @if($item['active']) style="background-color: var(--tenant-accent); color: white;" @endif>
                     <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75"
                          viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
                         <path stroke-linecap="round" stroke-linejoin="round" d="{{ $item['icon'] }}"/>
                     </svg>
-                    {{ $item['label'] }}
+                    <span class="sidebar-label">{{ $item['label'] }}</span>
                 </a>
             @endforeach
 
@@ -189,7 +208,8 @@
             {{-- Solo se renderiza si al menos un sub-item está habilitado. --}}
             @if($portalChildren->isNotEmpty())
             <details class="group/portal" @if($portalOpen) open @endif>
-                <summary class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium
+                <summary title="Portal"
+                         class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium
                                 cursor-pointer list-none select-none transition-colors
                                 text-white/70 hover:bg-white/10 hover:text-white">
                     <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75"
@@ -197,14 +217,14 @@
                         <path stroke-linecap="round" stroke-linejoin="round"
                               d="M3.75 5.25h16.5m-16.5 4.5h16.5m-16.5 4.5h16.5m-16.5 4.5h16.5"/>
                     </svg>
-                    <span class="flex-1">Portal</span>
-                    <svg class="w-3.5 h-3.5 shrink-0 transition-transform group-open/portal:rotate-90"
+                    <span class="sidebar-label flex-1">Portal</span>
+                    <svg class="sidebar-label w-3.5 h-3.5 shrink-0 transition-transform group-open/portal:rotate-90"
                          fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
                     </svg>
                 </summary>
 
-                <div class="mt-1 ml-4 pl-3 border-l border-white/10 space-y-0.5">
+                <div class="sidebar-portal-children mt-1 ml-4 pl-3 border-l border-white/10 space-y-0.5">
                     @foreach($portalChildren as $child)
                         <a href="{{ $child['href'] }}"
                            class="block px-3 py-2 rounded-md text-sm transition-colors text-white/60 hover:bg-white/10 hover:text-white"
@@ -220,7 +240,7 @@
         {{-- Usuario (con link a "Mi perfil" embebido) --}}
         <div class="p-3 border-t border-white/10">
             <a href="{{ route('admin.profile.edit') }}"
-               class="flex items-center gap-3 px-2 py-2 rounded-lg transition-colors hover:bg-white/5 group"
+               class="sidebar-item flex items-center gap-3 px-2 py-2 rounded-lg transition-colors hover:bg-white/5 group"
                title="Ver mi perfil">
                 <div class="w-9 h-9 rounded-full flex items-center justify-center shrink-0 ring-2 ring-white/10"
                      style="background-color: var(--tenant-accent)">
@@ -228,7 +248,7 @@
                         {{ strtoupper(mb_substr(auth()->user()->name, 0, 1)) }}
                     </span>
                 </div>
-                <div class="flex-1 min-w-0">
+                <div class="sidebar-label flex-1 min-w-0">
                     <p class="text-white text-sm font-medium truncate">{{ auth()->user()->name }}</p>
                     <p class="text-white/60 text-xs truncate">
                         @if(auth()->user()->isSuperAdmin())
@@ -238,12 +258,12 @@
                         @endif
                     </p>
                 </div>
-                <svg class="w-4 h-4 text-white/40 group-hover:text-white/80 shrink-0 transition-colors"
+                <svg class="sidebar-label w-4 h-4 text-white/40 group-hover:text-white/80 shrink-0 transition-colors"
                      fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
                 </svg>
             </a>
-            <form method="POST" action="{{ route('admin.logout') }}" class="mt-1">
+            <form method="POST" action="{{ route('admin.logout') }}" class="sidebar-label mt-1">
                 @csrf
                 <button type="submit"
                         class="w-full text-left px-2 py-1.5 rounded-md text-white/50 hover:text-white hover:bg-white/5 text-xs transition-colors">
@@ -334,10 +354,21 @@
         @endif
 
         {{-- Header / Breadcrumb --}}
-        <header class="bg-white border-b border-slate-200 h-14 flex items-center px-6 shrink-0">
-            @yield('breadcrumb',
-                '<span class="text-slate-500 text-sm">Panel de administración</span>'
-            )
+        <header class="bg-white border-b border-slate-200 h-14 flex items-center gap-3 px-6 shrink-0">
+            <button type="button"
+                    data-sidebar-toggle
+                    class="inline-flex items-center justify-center w-8 h-8 -ml-1 rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-700 transition-colors shrink-0"
+                    aria-label="Alternar menú lateral"
+                    title="Alternar menú lateral">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5"/>
+                </svg>
+            </button>
+            <div class="flex-1 min-w-0">
+                @yield('breadcrumb',
+                    '<span class="text-slate-500 text-sm">Panel de administración</span>'
+                )
+            </div>
         </header>
 
         {{-- Scrollable content --}}
@@ -386,6 +417,19 @@
     </div>
 
 </div>
+
+{{-- Toggle del sidebar: alterna `.sidebar-collapsed` en <html> y persiste
+     en localStorage. El estado inicial se aplica pre-paint en <head>. --}}
+<script>
+    document.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-sidebar-toggle]');
+        if (!btn) return;
+        var collapsed = document.documentElement.classList.toggle('sidebar-collapsed');
+        try {
+            localStorage.setItem('admin-sidebar:collapsed', collapsed ? '1' : '0');
+        } catch (err) {}
+    });
+</script>
 
 </body>
 </html>
