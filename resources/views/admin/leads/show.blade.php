@@ -3,90 +3,100 @@
 @section('title', 'Lead — '.$lead->name)
 
 @section('breadcrumb')
-    <nav class="flex items-center gap-2 text-sm">
-        <a href="{{ route('admin.leads.index') }}" class="text-slate-400 hover:text-slate-700">Leads</a>
-        <span class="text-slate-300">/</span>
-        <span class="text-slate-700 font-medium">{{ $lead->name }}</span>
-    </nav>
+    <a href="{{ route('admin.leads.index') }}" class="text-slate-500 text-sm hover:text-slate-700">Leads</a>
+    <span class="text-slate-400 text-sm mx-2">/</span>
+    <span class="text-slate-700 text-sm font-medium">{{ $lead->name }}</span>
 @endsection
 
 @section('content')
-<div class="max-w-2xl space-y-5">
+<div class="max-w-4xl space-y-5">
 
-    <div class="flex items-center justify-between">
+    <div class="flex items-start justify-between">
         <div>
             <h1 class="page-title">{{ $lead->name }}</h1>
-            <p class="page-subtitle">Lead recibido el {{ $lead->created_at->format('d/m/Y H:i') }}</p>
+            <p class="page-subtitle">Recibido {{ $lead->created_at->diffForHumans() }} · {{ $lead->created_at->format('d/m/Y H:i') }}</p>
         </div>
         <span class="{{ $lead->status->chip() }}">{{ $lead->status->label() }}</span>
     </div>
 
-    <div class="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
-        <div class="grid grid-cols-2 gap-4 text-sm">
-            <div>
-                <p class="text-xs text-slate-500 uppercase tracking-wide mb-1">Email</p>
-                <a href="mailto:{{ $lead->email }}" class="text-slate-900 font-mono">{{ $lead->email }}</a>
-            </div>
-            <div>
-                <p class="text-xs text-slate-500 uppercase tracking-wide mb-1">Teléfono</p>
-                <a href="tel:{{ $lead->phone }}" class="text-slate-900 font-mono">{{ $lead->phone }}</a>
-            </div>
-            <div class="col-span-2">
-                <p class="text-xs text-slate-500 uppercase tracking-wide mb-1">Producto</p>
-                @if($lead->product)
-                    <a href="{{ route('admin.products.edit', $lead->product) }}" class="text-indigo-600 hover:underline">
-                        {{ $lead->product->esTranslation?->name ?? $lead->product->slug }}
-                    </a>
-                @else
-                    <span class="text-slate-400 italic">producto eliminado</span>
-                @endif
-            </div>
-            @if($lead->message)
-                <div class="col-span-2">
-                    <p class="text-xs text-slate-500 uppercase tracking-wide mb-1">Mensaje</p>
-                    <p class="text-slate-700 whitespace-pre-line">{{ $lead->message }}</p>
-                </div>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+
+        {{-- Cliente --}}
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+            <h3 class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">Cliente</h3>
+            <p class="text-sm font-medium text-slate-900">{{ $lead->name }}</p>
+            <a href="mailto:{{ $lead->email }}" class="block text-sm text-violet-700 hover:text-violet-800 mt-1 truncate">{{ $lead->email }}</a>
+            <a href="tel:{{ $lead->phone }}" class="block text-sm text-slate-700 hover:text-slate-900 mt-0.5">{{ $lead->phone }}</a>
+        </div>
+
+        {{-- Producto solicitado --}}
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+            <h3 class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">Producto de interés</h3>
+            @if($lead->product)
+                <a href="{{ route('admin.products.edit', $lead->product) }}"
+                   class="text-sm font-medium text-slate-900 hover:text-violet-700">
+                    {{ $lead->product->esTranslation?->name ?? $lead->product->slug }}
+                </a>
+                <p class="text-xs text-slate-500 mt-1">Editar producto →</p>
+            @elseif($lead->product_id)
+                <p class="text-sm font-medium text-amber-700">Producto eliminado</p>
+                <p class="text-xs text-slate-500 mt-1">El cliente solicitó un producto que ya no existe en el catálogo.</p>
+            @else
+                <p class="text-sm text-slate-400">Sin producto específico</p>
             @endif
+        </div>
+
+        {{-- Estado / contacto --}}
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+            <h3 class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">Estado</h3>
+            <span class="{{ $lead->status->chip() }}">{{ $lead->status->label() }}</span>
             @if($lead->contacted_at)
-                <div class="col-span-2 pt-3 border-t border-slate-100">
-                    <p class="text-xs text-slate-500">
-                        Contactado el {{ $lead->contacted_at->format('d/m/Y H:i') }}
-                        @if($lead->contactedBy) por {{ $lead->contactedBy->name }} @endif
-                    </p>
+                <div class="mt-3 pt-3 border-t border-slate-100">
+                    <p class="text-xs text-slate-500">Contactado</p>
+                    <p class="text-sm text-slate-700 mt-0.5">{{ $lead->contacted_at->format('d/m/Y H:i') }}</p>
+                    @if($lead->contactedBy)
+                        <p class="text-xs text-slate-500 mt-0.5">por {{ $lead->contactedBy->name }}</p>
+                    @endif
                 </div>
+            @else
+                <p class="text-xs text-slate-400 mt-2">Aún no se ha registrado contacto.</p>
             @endif
         </div>
     </div>
 
-    {{-- Transición de estado --}}
-    @php $transitions = $lead->status->allowedTransitionsFromAdmin(); @endphp
-    @if(! empty($transitions))
-        <div class="bg-white border border-slate-200 rounded-xl p-6">
-            <h3 class="text-sm font-semibold text-slate-700 mb-3">Cambiar status</h3>
-            <div class="flex flex-wrap gap-2">
-                @foreach($transitions as $next)
-                    <form method="POST" action="{{ route('admin.leads.transition', $lead) }}" class="inline">
-                        @csrf
-                        <input type="hidden" name="status" value="{{ $next->value }}">
-                        <button type="submit" class="px-3 py-1.5 rounded-md text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700">
-                            Marcar como {{ $next->label() }}
-                        </button>
-                    </form>
-                @endforeach
-            </div>
+    {{-- Mensaje del cliente (destacado) --}}
+    @if($lead->message)
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+            <h3 class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">Mensaje del cliente</h3>
+            <p class="text-sm text-slate-700 whitespace-pre-line leading-relaxed">{{ $lead->message }}</p>
         </div>
     @endif
 
-    <div class="flex items-center justify-between pt-2">
-        <a href="{{ route('admin.leads.index') }}" class="text-sm text-slate-500 hover:text-slate-700">← Volver</a>
-        @can('delete', $lead)
-            <form method="POST" action="{{ route('admin.leads.destroy', $lead) }}"
-                  onsubmit="return confirm('¿Archivar este lead?');" class="inline">
-                @csrf @method('DELETE')
-                <button type="submit" class="text-xs text-red-600 hover:text-red-700 underline">Archivar</button>
-            </form>
-        @endcan
-    </div>
+    {{-- Acciones de transición --}}
+    @php $transitions = $lead->status->allowedTransitionsFromAdmin(); @endphp
+    @if(! empty($transitions))
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+            <h3 class="text-sm font-semibold text-slate-700 mb-3">Acciones</h3>
+            <div class="flex flex-wrap gap-2">
+                @foreach($transitions as $next)
+                    <form method="POST" action="{{ route('admin.leads.transition', $lead) }}">
+                        @csrf
+                        <input type="hidden" name="status" value="{{ $next->value }}">
+                        <button type="submit" class="btn-secondary">Marcar como {{ $next->label() }}</button>
+                    </form>
+                @endforeach
+
+                @can('delete', $lead)
+                    <form method="POST" action="{{ route('admin.leads.destroy', $lead) }}"
+                          onsubmit="return confirm('¿Archivar este lead?');"
+                          class="ml-auto">
+                        @csrf @method('DELETE')
+                        <button type="submit" class="btn-link text-red-600 hover:text-red-700">Archivar</button>
+                    </form>
+                @endcan
+            </div>
+        </div>
+    @endif
 
 </div>
 @endsection

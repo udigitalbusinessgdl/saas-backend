@@ -3,48 +3,45 @@
 @section('title', 'Citas')
 
 @section('breadcrumb')
-    <nav class="flex items-center gap-2 text-sm">
-        <span class="text-slate-400">Admin</span>
-        <span class="text-slate-300">/</span>
-        <span class="text-slate-700 font-medium">Citas</span>
-    </nav>
+    <span class="text-slate-700 text-sm font-medium">Citas</span>
 @endsection
 
 @section('content')
 <div class="space-y-5">
 
-    <div>
-        <h1 class="page-title">Citas</h1>
-        <p class="page-subtitle">{{ $appointments->total() }} registros · {{ $counts['pending'] }} pendientes</p>
+    <div class="flex items-center justify-between">
+        <div>
+            <h1 class="page-title">Citas</h1>
+            <p class="page-subtitle">{{ $appointments->total() }} registros · {{ $counts['pending'] }} pendientes</p>
+        </div>
     </div>
 
-    {{-- Filtros --}}
-    <form method="GET" class="bg-white border border-slate-200 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-12 gap-3">
-        <div class="sm:col-span-3">
-            <label class="text-xs text-slate-500">Status</label>
-            <select name="status" class="form-select text-sm">
+    {{-- Filtros (reactivos: cualquier cambio re-envía el form) --}}
+    <form method="GET" class="bg-white rounded-xl border border-slate-200 shadow-sm p-3 flex flex-wrap items-end gap-3">
+        <div>
+            <label class="form-label text-xs">Status</label>
+            <select name="status" class="form-select w-44" onchange="this.form.submit()">
                 <option value="">Todos ({{ $counts['all'] }})</option>
                 <option value="pending"   @selected($statusFilter === 'pending')>Pendiente ({{ $counts['pending'] }})</option>
                 <option value="completed" @selected($statusFilter === 'completed')>Realizada ({{ $counts['completed'] }})</option>
                 <option value="cancelled" @selected($statusFilter === 'cancelled')>Cancelada ({{ $counts['cancelled'] }})</option>
             </select>
         </div>
-        <div class="sm:col-span-2">
-            <label class="text-xs text-slate-500">Desde (fecha cita)</label>
-            <input type="date" name="from" value="{{ $dateFrom }}" class="form-input text-sm">
+        <div>
+            <label class="form-label text-xs">Fecha desde</label>
+            <input type="date" name="from" value="{{ $dateFrom }}" class="form-input w-40" onchange="this.form.submit()">
         </div>
-        <div class="sm:col-span-2">
-            <label class="text-xs text-slate-500">Hasta</label>
-            <input type="date" name="to" value="{{ $dateTo }}" class="form-input text-sm">
+        <div>
+            <label class="form-label text-xs">Hasta</label>
+            <input type="date" name="to" value="{{ $dateTo }}" class="form-input w-40" onchange="this.form.submit()">
         </div>
-        <div class="sm:col-span-3">
-            <label class="text-xs text-slate-500">Buscar</label>
-            <input type="text" name="q" value="{{ $search }}" placeholder="nombre o email..." class="form-input text-sm">
+        <div>
+            <label class="form-label text-xs">Buscar</label>
+            <input type="text" name="q" value="{{ $search }}" placeholder="nombre o email..." class="form-input w-56">
         </div>
-        <div class="sm:col-span-2 flex items-end gap-2">
-            <button type="submit" class="btn-primary text-xs">Filtrar</button>
-            <a href="{{ route('admin.appointments.index') }}" class="btn-link text-xs">Limpiar</a>
-        </div>
+        @if(request()->hasAny(['status', 'from', 'to', 'q']))
+            <a href="{{ route('admin.appointments.index') }}" class="btn-link">Limpiar</a>
+        @endif
     </form>
 
     <div class="data-table-wrap">
@@ -60,23 +57,45 @@
             </thead>
             <tbody>
                 @forelse($appointments as $apt)
+                    @php $isOverdue = $apt->status === \App\Enums\AppointmentStatus::Pending && $apt->requested_at->isPast(); @endphp
                     <tr>
                         <td class="data-table-td">
-                            <p class="font-medium text-slate-900">{{ $apt->name }}</p>
-                            <p class="text-xs text-slate-500">{{ $apt->email }} · {{ $apt->phone }}</p>
+                            <div class="font-medium text-slate-900">{{ $apt->name }}</div>
+                            <div class="text-xs text-slate-400">{{ $apt->email }} · {{ $apt->phone }}</div>
                         </td>
                         <td class="data-table-td text-slate-600">
                             {{ $apt->topic ? \Illuminate\Support\Str::limit($apt->topic, 60) : '—' }}
                         </td>
-                        <td class="data-table-td text-slate-700">
-                            {{ $apt->requested_at->format('d/m/Y H:i') }}
+                        <td class="data-table-td text-xs whitespace-nowrap">
+                            <span class="{{ $isOverdue ? 'text-amber-700 font-medium' : 'text-slate-700' }}">
+                                {{ $apt->requested_at->format('d/m/Y H:i') }}
+                            </span>
+                            @if($isOverdue)
+                                <span class="block text-[11px] text-amber-600">⚠ Vencida</span>
+                            @endif
                         </td>
                         <td class="data-table-td">
                             <span class="{{ $apt->status->chip() }}">{{ $apt->status->label() }}</span>
                         </td>
-                        <td class="data-table-td text-right whitespace-nowrap">
-                            <a href="{{ route('admin.appointments.show', $apt) }}"
-                               class="text-indigo-600 hover:text-indigo-700 text-xs font-medium">Ver</a>
+                        <td class="data-table-td">
+                            <div class="row-actions">
+                                @include('admin.partials._row-action', [
+                                    'icon'    => 'view',
+                                    'label'   => 'Ver detalle',
+                                    'href'    => route('admin.appointments.show', $apt),
+                                    'variant' => 'info',
+                                ])
+                                @can('delete', $apt)
+                                    @include('admin.partials._row-action', [
+                                        'icon'    => 'archive',
+                                        'label'   => 'Archivar',
+                                        'action'  => route('admin.appointments.destroy', $apt),
+                                        'method'  => 'DELETE',
+                                        'variant' => 'danger',
+                                        'confirm' => '¿Archivar la cita de '.$apt->name.'?',
+                                    ])
+                                @endcan
+                            </div>
                         </td>
                     </tr>
                 @empty

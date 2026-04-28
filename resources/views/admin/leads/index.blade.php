@@ -3,26 +3,24 @@
 @section('title', 'Leads')
 
 @section('breadcrumb')
-    <nav class="flex items-center gap-2 text-sm">
-        <span class="text-slate-400">Admin</span>
-        <span class="text-slate-300">/</span>
-        <span class="text-slate-700 font-medium">Leads</span>
-    </nav>
+    <span class="text-slate-700 text-sm font-medium">Leads</span>
 @endsection
 
 @section('content')
 <div class="space-y-5">
 
-    <div>
-        <h1 class="page-title">Leads</h1>
-        <p class="page-subtitle">{{ $leads->total() }} registros · {{ $counts['new'] }} sin contactar</p>
+    <div class="flex items-center justify-between">
+        <div>
+            <h1 class="page-title">Leads</h1>
+            <p class="page-subtitle">{{ $leads->total() }} registros · {{ $counts['new'] }} sin contactar</p>
+        </div>
     </div>
 
-    {{-- Filtros --}}
-    <form method="GET" class="bg-white border border-slate-200 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-12 gap-3">
-        <div class="sm:col-span-3">
-            <label class="text-xs text-slate-500">Status</label>
-            <select name="status" class="form-select text-sm">
+    {{-- Filtros (reactivos: cualquier cambio re-envía el form) --}}
+    <form method="GET" class="bg-white rounded-xl border border-slate-200 shadow-sm p-3 flex flex-wrap items-end gap-3">
+        <div>
+            <label class="form-label text-xs">Status</label>
+            <select name="status" class="form-select w-44" onchange="this.form.submit()">
                 <option value="">Todos ({{ $counts['all'] }})</option>
                 <option value="new"       @selected($statusFilter === 'new')>Nuevo ({{ $counts['new'] }})</option>
                 <option value="contacted" @selected($statusFilter === 'contacted')>Contactado ({{ $counts['contacted'] }})</option>
@@ -31,22 +29,21 @@
                 <option value="lost"      @selected($statusFilter === 'lost')>Perdido ({{ $counts['lost'] }})</option>
             </select>
         </div>
-        <div class="sm:col-span-2">
-            <label class="text-xs text-slate-500">Desde</label>
-            <input type="date" name="from" value="{{ $dateFrom }}" class="form-input text-sm">
+        <div>
+            <label class="form-label text-xs">Recibido desde</label>
+            <input type="date" name="from" value="{{ $dateFrom }}" class="form-input w-40" onchange="this.form.submit()">
         </div>
-        <div class="sm:col-span-2">
-            <label class="text-xs text-slate-500">Hasta</label>
-            <input type="date" name="to" value="{{ $dateTo }}" class="form-input text-sm">
+        <div>
+            <label class="form-label text-xs">Hasta</label>
+            <input type="date" name="to" value="{{ $dateTo }}" class="form-input w-40" onchange="this.form.submit()">
         </div>
-        <div class="sm:col-span-3">
-            <label class="text-xs text-slate-500">Buscar (nombre o email)</label>
-            <input type="text" name="q" value="{{ $search }}" placeholder="..." class="form-input text-sm">
+        <div>
+            <label class="form-label text-xs">Buscar</label>
+            <input type="text" name="q" value="{{ $search }}" placeholder="nombre o email..." class="form-input w-56">
         </div>
-        <div class="sm:col-span-2 flex items-end gap-2">
-            <button type="submit" class="btn-primary text-xs">Filtrar</button>
-            <a href="{{ route('admin.leads.index') }}" class="btn-link text-xs">Limpiar</a>
-        </div>
+        @if(request()->hasAny(['status', 'from', 'to', 'q']))
+            <a href="{{ route('admin.leads.index') }}" class="btn-link">Limpiar</a>
+        @endif
     </form>
 
     <div class="data-table-wrap">
@@ -64,21 +61,43 @@
                 @forelse($leads as $lead)
                     <tr>
                         <td class="data-table-td">
-                            <p class="font-medium text-slate-900">{{ $lead->name }}</p>
-                            <p class="text-xs text-slate-500">{{ $lead->email }} · {{ $lead->phone }}</p>
+                            <div class="font-medium text-slate-900">{{ $lead->name }}</div>
+                            <div class="text-xs text-slate-400">{{ $lead->email }} · {{ $lead->phone }}</div>
                         </td>
                         <td class="data-table-td text-slate-600">
-                            {{ $lead->product?->esTranslation?->name ?? ($lead->product_id ? '—' : 'producto eliminado') }}
+                            @if($lead->product)
+                                {{ $lead->product->esTranslation?->name ?? $lead->product->slug }}
+                            @elseif($lead->product_id)
+                                <span class="text-amber-600 text-xs">Producto eliminado</span>
+                            @else
+                                <span class="text-slate-400">—</span>
+                            @endif
                         </td>
                         <td class="data-table-td">
                             <span class="{{ $lead->status->chip() }}">{{ $lead->status->label() }}</span>
                         </td>
-                        <td class="data-table-td text-slate-400 text-xs">
+                        <td class="data-table-td text-slate-500 text-xs whitespace-nowrap">
                             {{ $lead->created_at->format('d/m/Y H:i') }}
                         </td>
-                        <td class="data-table-td text-right whitespace-nowrap">
-                            <a href="{{ route('admin.leads.show', $lead) }}"
-                               class="text-indigo-600 hover:text-indigo-700 text-xs font-medium">Ver</a>
+                        <td class="data-table-td">
+                            <div class="row-actions">
+                                @include('admin.partials._row-action', [
+                                    'icon'    => 'view',
+                                    'label'   => 'Ver detalle',
+                                    'href'    => route('admin.leads.show', $lead),
+                                    'variant' => 'info',
+                                ])
+                                @can('delete', $lead)
+                                    @include('admin.partials._row-action', [
+                                        'icon'    => 'archive',
+                                        'label'   => 'Archivar',
+                                        'action'  => route('admin.leads.destroy', $lead),
+                                        'method'  => 'DELETE',
+                                        'variant' => 'danger',
+                                        'confirm' => '¿Archivar el lead de '.$lead->name.'?',
+                                    ])
+                                @endcan
+                            </div>
                         </td>
                     </tr>
                 @empty
