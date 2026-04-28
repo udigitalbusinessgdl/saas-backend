@@ -22,6 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'tenant.header'  => \App\Http\Middleware\IdentifyTenantFromHeader::class,
             'tenant.belongs' => \App\Http\Middleware\EnsureUserBelongsToTenant::class,
             'super-admin'    => \App\Http\Middleware\RequireSuperAdmin::class,
+            'module'         => \App\Http\Middleware\EnsureTenantHasModule::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

@@ -17,7 +17,7 @@
         <p class="page-subtitle">Se creará el tenant + un usuario admin asignado. Las credenciales del admin se mostrarán al final.</p>
     </div>
 
-    <form method="POST" action="{{ route('super-admin.tenants.store') }}" class="form-card">
+    <form method="POST" action="{{ route('super-admin.tenants.store') }}" enctype="multipart/form-data" class="form-card">
         @csrf
 
         <div class="form-card-body">

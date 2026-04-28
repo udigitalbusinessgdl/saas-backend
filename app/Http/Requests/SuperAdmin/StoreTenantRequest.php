@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\SuperAdmin;
 
+use App\Services\Tenant\TenantBrandingService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -14,6 +15,8 @@ class StoreTenantRequest extends FormRequest
 
     public function rules(): array
     {
+        $allowedModules = array_keys(config('modules.modules', []));
+
         return [
             // ── Tenant ────────────────────────────────────────────────────────
             'slug'          => ['required', 'string', 'max:80', 'regex:/^[a-z0-9-]+$/', Rule::unique('tenants', 'slug')],
@@ -21,7 +24,21 @@ class StoreTenantRequest extends FormRequest
             'status'        => ['required', Rule::in(['active', 'suspended', 'cancelled'])],
             'primary_color' => ['required', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'accent_color'  => ['required', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
-            'logo_url'      => ['nullable', 'url', 'max:500'],
+
+            // Logo: archivo subido al bucket R2. Las reglas image+mimes cubren
+            // jpg/png/webp/svg; el TenantBrandingService valida una segunda vez
+            // como defensa en profundidad.
+            'logo_file'     => [
+                'nullable',
+                'file',
+                'mimes:jpg,jpeg,png,webp,svg',
+                'max:'.(int) (TenantBrandingService::MAX_BYTES / 1024),
+            ],
+
+            // Módulos habilitados. Array de slugs del catálogo. Vacío permitido
+            // (un tenant solo con dashboard). Slugs desconocidos se rechazan.
+            'enabled_modules'   => ['nullable', 'array'],
+            'enabled_modules.*' => ['string', Rule::in($allowedModules)],
 
             // ── Admin inicial (auto-creado al crear el tenant) ────────────────
             'admin_name'          => ['required', 'string', 'max:200'],
@@ -43,6 +60,9 @@ class StoreTenantRequest extends FormRequest
             'slug.regex'                      => 'El slug solo admite minúsculas, números y guiones.',
             'primary_color.regex'             => 'El color primario debe ser hex tipo #RRGGBB.',
             'accent_color.regex'              => 'El color acento debe ser hex tipo #RRGGBB.',
+            'logo_file.mimes'                 => 'El logo debe ser JPG, PNG, WebP o SVG.',
+            'logo_file.max'                   => 'El logo excede el tamaño máximo de 2 MB.',
+            'enabled_modules.*.in'            => 'Uno de los módulos seleccionados no existe.',
             'admin_email.unique'              => 'Ya existe un usuario con ese email.',
             'admin_password.min'              => 'La password del admin debe tener al menos 8 caracteres.',
             'admin_password.confirmed'        => 'La confirmación de password del admin no coincide.',

@@ -42,6 +42,30 @@ return [
             'report'                  => true,
         ],
 
+        // ── Cloudflare R2 (sin root) ─────────────────────────────────────
+        // Mismo bucket que `r2`, pero SIN R2_ROOT prefijado. Para uploads que
+        // necesitan path absoluto al bucket. Caso de uso actual: logos de
+        // tenant bajo `tenants/{slug}/branding/...` — escala a multi-tenant
+        // sin quedar anidado dentro del root del primer tenant.
+        //
+        // URL pública se construye con `R2_URL + path` (no se usa public_prefix
+        // ni root). Requiere que R2_URL apunte al dominio público del bucket
+        // entero, no a un subpath.
+        'r2_root' => [
+            'driver'                  => 's3',
+            'key'                     => env('R2_ACCESS_KEY_ID'),
+            'secret'                  => env('R2_SECRET_ACCESS_KEY'),
+            'region'                  => 'auto',
+            'bucket'                  => env('R2_BUCKET'),
+            'url'                     => env('R2_URL'),
+            'endpoint'                => env('R2_ENDPOINT'),
+            'use_path_style_endpoint' => true,
+            'root'                    => '',
+            'visibility'              => 'public',
+            'throw'                   => true,
+            'report'                  => true,
+        ],
+
     ],
 
     'links' => [

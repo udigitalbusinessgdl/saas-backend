@@ -18,13 +18,14 @@ class TenantFactory extends Factory
         $name = fake()->unique()->company();
 
         return [
-            'slug'          => Str::slug($name).'-'.fake()->unique()->numerify('####'),
-            'name'          => $name,
-            'status'        => 'active',
-            'primary_color' => '#111827',
-            'accent_color'  => '#f59e0b',
-            'logo_url'      => null,
-            'settings'      => null,
+            'slug'            => Str::slug($name).'-'.fake()->unique()->numerify('####'),
+            'name'            => $name,
+            'status'          => 'active',
+            'primary_color'   => '#111827',
+            'accent_color'    => '#f59e0b',
+            'logo_url'        => null,
+            'settings'        => null,
+            'enabled_modules' => array_keys(config('modules.modules', [])),
         ];
     }
 
@@ -36,5 +37,11 @@ class TenantFactory extends Factory
     public function cancelled(): static
     {
         return $this->state(['status' => 'cancelled']);
+    }
+
+    /** Estado: tenant con un set específico de módulos habilitados. */
+    public function withModules(array $slugs): static
+    {
+        return $this->state(['enabled_modules' => array_values($slugs)]);
     }
 }

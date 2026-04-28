@@ -42,11 +42,14 @@
             @php
             // Orden pedido por founder: Dashboard, Pedidos, Usuarios, Categorías,
             // Productos, Sucursales, Promociones, Media, Integraciones, Portal.
-            // Usuarios e Integraciones son condicionales (owner/admin); cuando no
-            // están disponibles el flow continúa al siguiente item.
+            // Cada item respeta el módulo correspondiente del tenant
+            // (`tenant()->hasModule('slug')`). Usuarios e Integraciones también
+            // requieren permiso del usuario (canManageUsers).
 
             $canManageUsers = auth()->user()->isSuperAdmin()
                 || auth()->user()->currentTenantUser()?->canManageUsers();
+
+            $hasModule = fn (string $slug): bool => tenant()?->hasModule($slug) ?? false;
 
             // Construye la lista de items inline (más explícito que arrays
             // condicionales separados — el orden importa y va leídose top-down).
@@ -60,93 +63,100 @@
                 ],
                 [
                     'label'   => 'Pedidos',
-                    'href'    => route('admin.orders.index'),
+                    'href'    => $hasModule('orders') ? route('admin.orders.index') : '#',
                     'active'  => request()->routeIs('admin.orders.*'),
                     'icon'    => 'M15.75 17.25L18 19.5l4.5-4.5M3 8.25c0-1.243 1.007-2.25 2.25-2.25h13.5C19.993 6 21 7.007 21 8.25v3a2.25 2.25 0 01-1.5 2.122m-15-5.122v.225M3 11.25v.255M3 14.25v.255M3 17.25c0 1.243 1.007 2.25 2.25 2.25h7.5',
-                    'visible' => true,
+                    'visible' => $hasModule('orders'),
                 ],
                 [
                     'label'   => 'Usuarios',
-                    'href'    => route('admin.users.index'),
+                    'href'    => $hasModule('users') ? route('admin.users.index') : '#',
                     'active'  => request()->routeIs('admin.users.*'),
                     'icon'    => 'M17 20h5v-2a4 4 0 00-3-3.87M9 20H4v-2a4 4 0 013-3.87m6-5.13a4 4 0 100-8 4 4 0 000 8zm6 1a3 3 0 100-6 3 3 0 000 6zm-12 0a3 3 0 100-6 3 3 0 000 6z',
-                    'visible' => $canManageUsers,
+                    'visible' => $canManageUsers && $hasModule('users'),
                 ],
                 [
                     'label'   => 'Categorías',
-                    'href'    => route('admin.categories.index'),
+                    'href'    => $hasModule('categories') ? route('admin.categories.index') : '#',
                     'active'  => request()->routeIs('admin.categories.*'),
                     'icon'    => 'M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z',
-                    'visible' => true,
+                    'visible' => $hasModule('categories'),
                 ],
                 [
                     'label'   => 'Productos',
-                    'href'    => route('admin.products.index'),
+                    'href'    => $hasModule('products') ? route('admin.products.index') : '#',
                     'active'  => request()->routeIs('admin.products.*'),
                     'icon'    => 'M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4',
-                    'visible' => true,
+                    'visible' => $hasModule('products'),
                 ],
                 [
                     'label'   => 'Sucursales',
-                    'href'    => route('admin.locations.index'),
+                    'href'    => $hasModule('locations') ? route('admin.locations.index') : '#',
                     'active'  => request()->routeIs('admin.locations.*'),
                     'icon'    => 'M12 2a7 7 0 00-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 00-7-7zm0 9.5A2.5 2.5 0 1112 6a2.5 2.5 0 010 5.5z',
-                    'visible' => true,
+                    'visible' => $hasModule('locations'),
                 ],
                 [
                     'label'   => 'Promociones',
-                    'href'    => route('admin.promotions.index'),
+                    'href'    => $hasModule('promotions') ? route('admin.promotions.index') : '#',
                     'active'  => request()->routeIs('admin.promotions.*'),
                     'icon'    => 'M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7',
-                    'visible' => true,
+                    'visible' => $hasModule('promotions'),
                 ],
                 [
                     'label'   => 'Media',
-                    'href'    => route('admin.media.index'),
+                    'href'    => $hasModule('media') ? route('admin.media.index') : '#',
                     'active'  => request()->routeIs('admin.media.*'),
                     'icon'    => 'M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z',
-                    'visible' => true,
+                    'visible' => $hasModule('media'),
                 ],
                 [
                     'label'   => 'Integraciones',
-                    'href'    => route('admin.integrations.index'),
+                    'href'    => $hasModule('integrations') ? route('admin.integrations.index') : '#',
                     'active'  => request()->routeIs('admin.integrations.*'),
                     'icon'    => 'M14.25 6.087c0-.355.186-.676.401-.959.221-.29.349-.634.349-1.003 0-1.036-1.007-1.875-2.25-1.875s-2.25.84-2.25 1.875c0 .369.128.713.349 1.003.215.283.401.604.401.959v0a.64.64 0 01-.657.643 48.39 48.39 0 01-4.163-.3c.186 1.613.293 3.25.315 4.907a.656.656 0 01-.658.663v0c-.355 0-.676-.186-.959-.401a1.647 1.647 0 00-1.003-.349c-1.036 0-1.875 1.007-1.875 2.25s.84 2.25 1.875 2.25c.369 0 .713-.128 1.003-.349.283-.215.604-.401.959-.401v0c.31 0 .555.26.532.57a48.039 48.039 0 01-.642 5.056c1.518.19 3.058.309 4.616.354a.64.64 0 00.657-.643v0c0-.355-.186-.676-.401-.959a1.647 1.647 0 01-.349-1.003c0-1.035 1.008-1.875 2.25-1.875 1.243 0 2.25.84 2.25 1.875 0 .369-.128.713-.349 1.003-.215.283-.4.604-.4.959v0c0 .333.277.599.61.58a48.1 48.1 0 005.427-.63 48.05 48.05 0 00.582-4.717.532.532 0 00-.533-.57v0c-.355 0-.676.186-.959.401-.29.221-.634.349-1.003.349-1.035 0-1.875-1.007-1.875-2.25s.84-2.25 1.875-2.25c.37 0 .713.128 1.003.349.283.215.604.401.96.401v0a.656.656 0 00.658-.663 48.422 48.422 0 00-.37-5.36c-1.886.342-3.81.574-5.766.689a.578.578 0 01-.61-.58v0z',
-                    'visible' => $canManageUsers,
+                    'visible' => $canManageUsers && $hasModule('integrations'),
                 ],
             ])->filter(fn ($i) => $i['visible']);
 
             // Grupo "Portal" — concentra todo lo del sitio público editable.
-            $portalChildren = [
+            // Cada sub-item respeta su módulo. Si TODO el grupo está
+            // deshabilitado, el grupo en sí no se renderiza.
+            $portalChildren = collect([
                 [
                     'label'  => 'Configuración general',
-                    'href'   => route('admin.settings.edit'),
+                    'href'   => $hasModule('portal_settings') ? route('admin.settings.edit') : '#',
                     'active' => request()->routeIs('admin.settings.*'),
+                    'visible'=> $hasModule('portal_settings'),
                 ],
                 [
                     'label'  => 'Galería',
-                    'href'   => route('admin.galleries.index'),
+                    'href'   => $hasModule('galleries') ? route('admin.galleries.index') : '#',
                     'active' => request()->routeIs('admin.galleries.*'),
+                    'visible'=> $hasModule('galleries'),
                 ],
                 [
                     'label'  => 'Blogs',
-                    'href'   => route('admin.blog-posts.index'),
+                    'href'   => $hasModule('blog_posts') ? route('admin.blog-posts.index') : '#',
                     'active' => request()->routeIs('admin.blog-posts.*'),
+                    'visible'=> $hasModule('blog_posts'),
                 ],
                 [
                     'label'  => 'Testimonios',
-                    'href'   => route('admin.testimonials.index'),
+                    'href'   => $hasModule('testimonials') ? route('admin.testimonials.index') : '#',
                     'active' => request()->routeIs('admin.testimonials.*'),
+                    'visible'=> $hasModule('testimonials'),
                 ],
                 [
                     'label'  => 'Colaboradores',
-                    'href'   => route('admin.collaborators.index'),
+                    'href'   => $hasModule('collaborators') ? route('admin.collaborators.index') : '#',
                     'active' => request()->routeIs('admin.collaborators.*'),
+                    'visible'=> $hasModule('collaborators'),
                 ],
-            ];
+            ])->filter(fn ($child) => $child['visible'])->values();
 
             // Si la ruta actual está adentro del Portal, mantener el grupo abierto.
-            $portalOpen = collect($portalChildren)->contains(fn ($child) => $child['active']);
+            $portalOpen = $portalChildren->contains(fn ($child) => $child['active']);
             @endphp
 
             @foreach($items as $item)
@@ -162,6 +172,8 @@
             @endforeach
 
             {{-- ── Grupo Portal (colapsable, siempre al final) ─────────── --}}
+            {{-- Solo se renderiza si al menos un sub-item está habilitado. --}}
+            @if($portalChildren->isNotEmpty())
             <details class="group/portal" @if($portalOpen) open @endif>
                 <summary class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium
                                 cursor-pointer list-none select-none transition-colors
@@ -188,6 +200,7 @@
                     @endforeach
                 </div>
             </details>
+            @endif
         </nav>
 
         {{-- Usuario (con link a "Mi perfil" embebido) --}}

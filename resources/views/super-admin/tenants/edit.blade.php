@@ -17,7 +17,7 @@
         <p class="page-subtitle">Modifica branding, estado y configuración del tenant.</p>
     </div>
 
-    <form method="POST" action="{{ route('super-admin.tenants.update', $tenant) }}" class="form-card">
+    <form method="POST" action="{{ route('super-admin.tenants.update', $tenant) }}" enctype="multipart/form-data" class="form-card">
         @csrf
         @method('PUT')
 

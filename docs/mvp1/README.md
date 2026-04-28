@@ -9,6 +9,8 @@ Documentación específica del primer sprint del MVP SaaS multi-tenant.
 - [`0009-payment-gateway.md`](./0009-payment-gateway.md) — ADR: Stripe BYO keys (sin Connect, sin comisión). Modelo de orden, estados, snapshots, IVA, pickup code.
 - [`0010-webhook-security-multitenant.md`](./0010-webhook-security-multitenant.md) — ADR: webhooks de Stripe por tenant con verificación de firma e idempotencia.
 - [`0011-tenant-credentials-storage.md`](./0011-tenant-credentials-storage.md) — ADR: almacenamiento de credenciales (Stripe + SMTP) cifradas con `encrypted` cast.
+- [`0012-tenant-modules.md`](./0012-tenant-modules.md) — ADR: módulos habilitables por tenant. Catálogo en `config/modules.php`, columna JSON `enabled_modules`, middleware `module:slug` con 404.
+- [`0013-system-smtp.md`](./0013-system-smtp.md) — ADR: SMTP del sistema (Udigital) separado del SMTP por tenant. Usado para bienvenida de tenant nuevo y password reset.
 - [`sales-setup-guide.md`](./sales-setup-guide.md) — Guía operativa: cómo generar credenciales de Stripe y SMTP para probar el flujo end-to-end.
 - [`sales-future-suggestions.md`](./sales-future-suggestions.md) — Mejoras al flujo de ventas diferidas (lead time, cupos, verificación email en pickup).
 - [`tenant-identification.md`](./tenant-identification.md) — Contratos concretos: cómo se resuelve el tenant en admin (login-based), API pública (header), y super-admin (selector en sesión).

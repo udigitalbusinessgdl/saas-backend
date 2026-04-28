@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AuthController;
+use App\Http\Controllers\Admin\PasswordResetController;
 use App\Http\Controllers\Admin\BlogPostController;
 use App\Http\Controllers\Admin\CollaboratorController;
 use App\Http\Controllers\Admin\DashboardController;
@@ -41,8 +42,16 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
 
     // ── Autenticación (solo invitados) ────────────────────────────────────────
     Route::middleware('guest')->group(function (): void {
-        Route::get('login', [AuthController::class, 'showLogin'])->name('login');
+        Route::get('login',  [AuthController::class, 'showLogin'])->name('login');
         Route::post('login', [AuthController::class, 'login'])->name('login.post');
+
+        // ── Password reset (Laravel Password broker) ────────────────────────
+        // Throttle: 5 solicitudes/min para envío de link (anti-spam de mails),
+        // 3 intentos/min para confirmar reset (anti-fuerza bruta de tokens).
+        Route::get('forgot-password',         [PasswordResetController::class, 'showRequestForm'])->name('password.request');
+        Route::post('forgot-password',        [PasswordResetController::class, 'sendLink'])->middleware('throttle:5,1')->name('password.email');
+        Route::get('reset-password/{token}',  [PasswordResetController::class, 'showResetForm'])->name('password.reset');
+        Route::post('reset-password',         [PasswordResetController::class, 'reset'])->middleware('throttle:3,1')->name('password.update');
     });
 
     // ── Logout (autenticado, sin tenant context — debe poder salir aunque
@@ -52,197 +61,140 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
     });
 
     // ── Panel protegido (autenticados + tenant resuelto) ──────────────────────
+    // Cada bloque de módulo se gatea con `module:{slug}` para que los tenants
+    // que lo tengan deshabilitado reciban 404. Los módulos `dashboard` y
+    // `profile` son core (siempre disponibles, sin gating).
     Route::middleware(['auth', 'tenant.session', 'tenant.belongs'])->group(function (): void {
 
-        // Dashboard
+        // Dashboard (core)
         Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
-        // Categorías
-        Route::resource('categories', ProductCategoryController::class)
-             ->except(['show']);
-
-        Route::post('categories/{category}/publish', [ProductCategoryController::class, 'publish'])
-             ->name('categories.publish');
-
-        Route::post('categories/{category}/archive', [ProductCategoryController::class, 'archive'])
-             ->name('categories.archive');
-
-        Route::post('categories/{id}/restore', [ProductCategoryController::class, 'restore'])
-             ->name('categories.restore')
-             ->whereNumber('id');
-
-        // Productos
-        Route::resource('products', ProductController::class)
-             ->except(['show']);
-
-        Route::post('products/{product}/publish', [ProductController::class, 'publish'])
-             ->name('products.publish');
-
-        Route::post('products/{product}/archive', [ProductController::class, 'archive'])
-             ->name('products.archive');
-
-        Route::post('products/{id}/restore', [ProductController::class, 'restore'])
-             ->name('products.restore')
-             ->whereNumber('id');
-
-        // Precios de producto
-        Route::get('products/{product}/prices', [ProductPriceController::class, 'index'])
-             ->name('products.prices.index');
-
-        Route::post('products/{product}/prices', [ProductPriceController::class, 'store'])
-             ->name('products.prices.store');
-
-        // Media de producto
-        Route::get('products/{product}/media', [ProductMediaController::class, 'index'])
-             ->name('products.media.index');
-
-        Route::post('products/{product}/media/{medium}', [ProductMediaController::class, 'attach'])
-             ->name('products.media.attach');
-
-        Route::delete('products/{product}/media/{medium}', [ProductMediaController::class, 'detach'])
-             ->name('products.media.detach');
-
-        // Librería de media
-        Route::resource('media', MediaController::class)
-             ->except(['edit', 'update'])
-             ->parameters(['media' => 'medium']);
-
-        Route::post('media/{id}/restore', [MediaController::class, 'restore'])
-             ->name('media.restore')
-             ->whereNumber('id');
-
-        // Promociones
-        Route::resource('promotions', PromotionController::class)
-             ->except(['show']);
-
-        Route::get('promotions/{promotion}', [PromotionController::class, 'show'])
-             ->name('promotions.show');
-
-        Route::post('promotions/{promotion}/publish', [PromotionController::class, 'publish'])
-             ->name('promotions.publish');
-
-        Route::post('promotions/{promotion}/archive', [PromotionController::class, 'archive'])
-             ->name('promotions.archive');
-
-        Route::post('promotions/{id}/restore', [PromotionController::class, 'restore'])
-             ->name('promotions.restore')
-             ->whereNumber('id');
-
-        // Sucursales
-        Route::resource('locations', LocationController::class)
-            ->except(['show']);
-
-        Route::post('locations/{location}/publish', [LocationController::class, 'publish'])
-            ->name('locations.publish');
-
-        Route::post('locations/{location}/archive', [LocationController::class, 'archive'])
-            ->name('locations.archive');
-
-        Route::post('locations/{id}/restore', [LocationController::class, 'restore'])
-            ->name('locations.restore')
-            ->whereNumber('id');
-
-        // Galerías
-        Route::resource('galleries', GalleryController::class)
-             ->except(['show']);
-
-        Route::get('galleries/{gallery}', [GalleryController::class, 'show'])
-             ->name('galleries.show');
-
-        Route::post('galleries/{gallery}/publish', [GalleryController::class, 'publish'])
-             ->name('galleries.publish');
-
-        Route::post('galleries/{gallery}/archive', [GalleryController::class, 'archive'])
-             ->name('galleries.archive');
-
-        Route::post('galleries/{id}/restore', [GalleryController::class, 'restore'])
-             ->name('galleries.restore')
-             ->whereNumber('id');
-
-        Route::post('galleries/{gallery}/items', [GalleryController::class, 'addItem'])
-             ->name('galleries.items.add');
-
-        Route::delete('galleries/{gallery}/items/{item}', [GalleryController::class, 'removeItem'])
-             ->name('galleries.items.remove');
-
-        Route::patch('galleries/{gallery}/items/{item}', [GalleryController::class, 'updateItemCaption'])
-             ->name('galleries.items.update');
-
-        // Configuración de la página (parte del grupo "Portal" en sidebar)
-        Route::get('settings', [SiteSettingController::class, 'edit'])->name('settings.edit');
-        Route::put('settings', [SiteSettingController::class, 'update'])->name('settings.update');
-
-        // ── Portal — Blog ────────────────────────────────────────────────────
-        Route::resource('blog-posts', BlogPostController::class)
-             ->except(['show'])
-             ->parameters(['blog-posts' => 'blogPost']);
-
-        Route::post('blog-posts/{blogPost}/publish', [BlogPostController::class, 'publish'])
-             ->name('blog-posts.publish');
-
-        Route::post('blog-posts/{blogPost}/archive', [BlogPostController::class, 'archive'])
-             ->name('blog-posts.archive');
-
-        Route::post('blog-posts/{id}/restore', [BlogPostController::class, 'restore'])
-             ->name('blog-posts.restore')
-             ->whereNumber('id');
-
-        // ── Portal — Testimonios ─────────────────────────────────────────────
-        Route::resource('testimonials', TestimonialController::class)
-             ->except(['show']);
-
-        Route::post('testimonials/{testimonial}/publish', [TestimonialController::class, 'publish'])
-             ->name('testimonials.publish');
-
-        Route::post('testimonials/{testimonial}/archive', [TestimonialController::class, 'archive'])
-             ->name('testimonials.archive');
-
-        Route::post('testimonials/{id}/restore', [TestimonialController::class, 'restore'])
-             ->name('testimonials.restore')
-             ->whereNumber('id');
-
-        // ── Portal — Colaboradores ───────────────────────────────────────────
-        Route::resource('collaborators', CollaboratorController::class)
-             ->except(['show']);
-
-        Route::post('collaborators/{collaborator}/publish', [CollaboratorController::class, 'publish'])
-             ->name('collaborators.publish');
-
-        Route::post('collaborators/{collaborator}/archive', [CollaboratorController::class, 'archive'])
-             ->name('collaborators.archive');
-
-        Route::post('collaborators/{id}/restore', [CollaboratorController::class, 'restore'])
-             ->name('collaborators.restore')
-             ->whereNumber('id');
-
-        // ── Usuarios del tenant (solo owner/admin) ──────────────────────────
-        Route::get('users',                          [AdminUserController::class, 'index'])->name('users.index');
-        Route::get('users/create',                   [AdminUserController::class, 'create'])->name('users.create');
-        Route::post('users',                         [AdminUserController::class, 'store'])->name('users.store');
-        Route::get('users/{user}/edit',              [AdminUserController::class, 'edit'])->name('users.edit');
-        Route::put('users/{user}',                   [AdminUserController::class, 'update'])->name('users.update');
-        Route::delete('users/{user}',                [AdminUserController::class, 'destroy'])->name('users.destroy');
-        Route::get('users/{user}/credentials',       [AdminUserController::class, 'showCredentials'])->name('users.credentials');
-        Route::get('users/{user}/reset-password',    [AdminUserController::class, 'resetPasswordForm'])->name('users.reset-password.form');
-        Route::post('users/{user}/reset-password',   [AdminUserController::class, 'resetPassword'])->name('users.reset-password');
-
-        // ── Perfil propio (cualquier user autenticado del tenant) ───────────
+        // Perfil propio (core, cualquier user autenticado del tenant)
         Route::get('profile',           [AdminProfileController::class, 'edit'])->name('profile.edit');
         Route::put('profile',           [AdminProfileController::class, 'update'])->name('profile.update');
         Route::put('profile/password',  [AdminProfileController::class, 'updatePassword'])->name('profile.password');
 
-        // ── Pedidos ─────────────────────────────────────────────────────────
-        Route::get('orders',                       [OrderController::class, 'index'])->name('orders.index');
-        Route::get('orders/{order}',               [OrderController::class, 'show'])->name('orders.show');
-        Route::post('orders/{order}/transition',   [OrderController::class, 'transition'])->name('orders.transition');
-        Route::post('orders/{order}/refund',       [OrderController::class, 'refund'])->name('orders.refund');
+        // ── Categorías ──────────────────────────────────────────────────────
+        Route::middleware('module:categories')->group(function (): void {
+            Route::resource('categories', ProductCategoryController::class)->except(['show']);
+            Route::post('categories/{category}/publish', [ProductCategoryController::class, 'publish'])->name('categories.publish');
+            Route::post('categories/{category}/archive', [ProductCategoryController::class, 'archive'])->name('categories.archive');
+            Route::post('categories/{id}/restore',       [ProductCategoryController::class, 'restore'])->name('categories.restore')->whereNumber('id');
+        });
 
-        // ── Integraciones ───────────────────────────────────────────────────
-        Route::get('integrations',                       [IntegrationController::class, 'index'])->name('integrations.index');
-        Route::get('integrations/stripe',                [StripeIntegrationController::class, 'edit'])->name('integrations.stripe.edit');
-        Route::put('integrations/stripe',                [StripeIntegrationController::class, 'update'])->name('integrations.stripe.update');
-        Route::get('integrations/smtp',                  [SmtpIntegrationController::class, 'edit'])->name('integrations.smtp.edit');
-        Route::put('integrations/smtp',                  [SmtpIntegrationController::class, 'update'])->name('integrations.smtp.update');
+        // ── Productos (incluye prices y media de producto) ──────────────────
+        Route::middleware('module:products')->group(function (): void {
+            Route::resource('products', ProductController::class)->except(['show']);
+            Route::post('products/{product}/publish', [ProductController::class, 'publish'])->name('products.publish');
+            Route::post('products/{product}/archive', [ProductController::class, 'archive'])->name('products.archive');
+            Route::post('products/{id}/restore',      [ProductController::class, 'restore'])->name('products.restore')->whereNumber('id');
+
+            Route::get('products/{product}/prices', [ProductPriceController::class, 'index'])->name('products.prices.index');
+            Route::post('products/{product}/prices',[ProductPriceController::class, 'store'])->name('products.prices.store');
+
+            Route::get('products/{product}/media',                [ProductMediaController::class, 'index'])->name('products.media.index');
+            Route::post('products/{product}/media/{medium}',      [ProductMediaController::class, 'attach'])->name('products.media.attach');
+            Route::delete('products/{product}/media/{medium}',    [ProductMediaController::class, 'detach'])->name('products.media.detach');
+        });
+
+        // ── Librería de media ───────────────────────────────────────────────
+        Route::middleware('module:media')->group(function (): void {
+            Route::resource('media', MediaController::class)
+                 ->except(['edit', 'update'])
+                 ->parameters(['media' => 'medium']);
+            Route::post('media/{id}/restore', [MediaController::class, 'restore'])->name('media.restore')->whereNumber('id');
+        });
+
+        // ── Promociones ─────────────────────────────────────────────────────
+        Route::middleware('module:promotions')->group(function (): void {
+            Route::resource('promotions', PromotionController::class)->except(['show']);
+            Route::get('promotions/{promotion}',         [PromotionController::class, 'show'])->name('promotions.show');
+            Route::post('promotions/{promotion}/publish',[PromotionController::class, 'publish'])->name('promotions.publish');
+            Route::post('promotions/{promotion}/archive',[PromotionController::class, 'archive'])->name('promotions.archive');
+            Route::post('promotions/{id}/restore',       [PromotionController::class, 'restore'])->name('promotions.restore')->whereNumber('id');
+        });
+
+        // ── Sucursales ──────────────────────────────────────────────────────
+        Route::middleware('module:locations')->group(function (): void {
+            Route::resource('locations', LocationController::class)->except(['show']);
+            Route::post('locations/{location}/publish',[LocationController::class, 'publish'])->name('locations.publish');
+            Route::post('locations/{location}/archive',[LocationController::class, 'archive'])->name('locations.archive');
+            Route::post('locations/{id}/restore',      [LocationController::class, 'restore'])->name('locations.restore')->whereNumber('id');
+        });
+
+        // ── Galerías (Portal) ───────────────────────────────────────────────
+        Route::middleware('module:galleries')->group(function (): void {
+            Route::resource('galleries', GalleryController::class)->except(['show']);
+            Route::get('galleries/{gallery}',          [GalleryController::class, 'show'])->name('galleries.show');
+            Route::post('galleries/{gallery}/publish', [GalleryController::class, 'publish'])->name('galleries.publish');
+            Route::post('galleries/{gallery}/archive', [GalleryController::class, 'archive'])->name('galleries.archive');
+            Route::post('galleries/{id}/restore',      [GalleryController::class, 'restore'])->name('galleries.restore')->whereNumber('id');
+            Route::post('galleries/{gallery}/items',                  [GalleryController::class, 'addItem'])->name('galleries.items.add');
+            Route::delete('galleries/{gallery}/items/{item}',         [GalleryController::class, 'removeItem'])->name('galleries.items.remove');
+            Route::patch('galleries/{gallery}/items/{item}',          [GalleryController::class, 'updateItemCaption'])->name('galleries.items.update');
+        });
+
+        // ── Configuración del sitio público (Portal) ────────────────────────
+        Route::middleware('module:portal_settings')->group(function (): void {
+            Route::get('settings', [SiteSettingController::class, 'edit'])->name('settings.edit');
+            Route::put('settings', [SiteSettingController::class, 'update'])->name('settings.update');
+        });
+
+        // ── Portal — Blog ───────────────────────────────────────────────────
+        Route::middleware('module:blog_posts')->group(function (): void {
+            Route::resource('blog-posts', BlogPostController::class)
+                 ->except(['show'])
+                 ->parameters(['blog-posts' => 'blogPost']);
+            Route::post('blog-posts/{blogPost}/publish',[BlogPostController::class, 'publish'])->name('blog-posts.publish');
+            Route::post('blog-posts/{blogPost}/archive',[BlogPostController::class, 'archive'])->name('blog-posts.archive');
+            Route::post('blog-posts/{id}/restore',      [BlogPostController::class, 'restore'])->name('blog-posts.restore')->whereNumber('id');
+        });
+
+        // ── Portal — Testimonios ────────────────────────────────────────────
+        Route::middleware('module:testimonials')->group(function (): void {
+            Route::resource('testimonials', TestimonialController::class)->except(['show']);
+            Route::post('testimonials/{testimonial}/publish',[TestimonialController::class, 'publish'])->name('testimonials.publish');
+            Route::post('testimonials/{testimonial}/archive',[TestimonialController::class, 'archive'])->name('testimonials.archive');
+            Route::post('testimonials/{id}/restore',         [TestimonialController::class, 'restore'])->name('testimonials.restore')->whereNumber('id');
+        });
+
+        // ── Portal — Colaboradores ──────────────────────────────────────────
+        Route::middleware('module:collaborators')->group(function (): void {
+            Route::resource('collaborators', CollaboratorController::class)->except(['show']);
+            Route::post('collaborators/{collaborator}/publish',[CollaboratorController::class, 'publish'])->name('collaborators.publish');
+            Route::post('collaborators/{collaborator}/archive',[CollaboratorController::class, 'archive'])->name('collaborators.archive');
+            Route::post('collaborators/{id}/restore',          [CollaboratorController::class, 'restore'])->name('collaborators.restore')->whereNumber('id');
+        });
+
+        // ── Usuarios del tenant (solo owner/admin del tenant) ───────────────
+        Route::middleware('module:users')->group(function (): void {
+            Route::get('users',                          [AdminUserController::class, 'index'])->name('users.index');
+            Route::get('users/create',                   [AdminUserController::class, 'create'])->name('users.create');
+            Route::post('users',                         [AdminUserController::class, 'store'])->name('users.store');
+            Route::get('users/{user}/edit',              [AdminUserController::class, 'edit'])->name('users.edit');
+            Route::put('users/{user}',                   [AdminUserController::class, 'update'])->name('users.update');
+            Route::delete('users/{user}',                [AdminUserController::class, 'destroy'])->name('users.destroy');
+            Route::get('users/{user}/credentials',       [AdminUserController::class, 'showCredentials'])->name('users.credentials');
+            Route::get('users/{user}/reset-password',    [AdminUserController::class, 'resetPasswordForm'])->name('users.reset-password.form');
+            Route::post('users/{user}/reset-password',   [AdminUserController::class, 'resetPassword'])->name('users.reset-password');
+        });
+
+        // ── Pedidos ─────────────────────────────────────────────────────────
+        Route::middleware('module:orders')->group(function (): void {
+            Route::get('orders',                     [OrderController::class, 'index'])->name('orders.index');
+            Route::get('orders/{order}',             [OrderController::class, 'show'])->name('orders.show');
+            Route::post('orders/{order}/transition', [OrderController::class, 'transition'])->name('orders.transition');
+            Route::post('orders/{order}/refund',     [OrderController::class, 'refund'])->name('orders.refund');
+        });
+
+        // ── Integraciones (Stripe + SMTP) ───────────────────────────────────
+        Route::middleware('module:integrations')->group(function (): void {
+            Route::get('integrations',        [IntegrationController::class, 'index'])->name('integrations.index');
+            Route::get('integrations/stripe', [StripeIntegrationController::class, 'edit'])->name('integrations.stripe.edit');
+            Route::put('integrations/stripe', [StripeIntegrationController::class, 'update'])->name('integrations.stripe.update');
+            Route::get('integrations/smtp',   [SmtpIntegrationController::class, 'edit'])->name('integrations.smtp.edit');
+            Route::put('integrations/smtp',   [SmtpIntegrationController::class, 'update'])->name('integrations.smtp.update');
+        });
     });
 });
 

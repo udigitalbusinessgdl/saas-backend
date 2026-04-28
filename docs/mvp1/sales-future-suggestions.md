@@ -80,7 +80,35 @@ para que el tenant configure qué tipo de seguimiento quiere.
 
 ---
 
-## 5. Otros temas explícitamente fuera del MVP de ventas
+## 5. Welcome email con magic-link en lugar de password en plaintext
+
+**Qué.** Reemplazar el correo de bienvenida actual (que incluye email +
+password en texto) por un correo con un link de "establece tu contraseña"
+que use el mismo flujo de password reset (token de un solo uso, expira a
+60 min). El admin del tenant nunca ve la password en su buzón.
+
+**Por qué.** Enviar passwords en texto plano por email tiene problemas
+conocidos: queda en archivos del proveedor de correo, en backups del
+cliente, en screenshots compartidos en chats internos, indexado si el
+buzón está en un IMAP comprometido. El magic-link transfiere el secreto
+al canal HTTPS y obliga a un cambio inmediato.
+
+**Disparador.** Antes del primer cliente fuera de Pastelería América.
+Para Pastelería América (cliente conocido, founder controla la cuenta) la
+implementación actual es aceptable. A partir del segundo tenant onboarded
+externamente, hacer el switch.
+
+**Implementación esperada.** Reusar `Password::createToken($user)` y un
+mailable nuevo `TenantWelcomeSetPasswordMail` con link a
+`route('password.reset', ['token' => $token, 'email' => $user->email])`.
+El correo deja de depender de `admin_password_mode` (siempre va sin
+password). El super-admin sigue eligiendo modo: el modo "generate" se
+puede mostrar en pantalla si lo necesita para troubleshooting interno,
+pero NO se incluye en el correo.
+
+---
+
+## 6. Otros temas explícitamente fuera del MVP de ventas
 
 - CFDI / factura electrónica (cliente factura manualmente fuera del sistema).
 - Cancelación / refund self-service por el cliente (siempre vía admin).

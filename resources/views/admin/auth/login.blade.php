@@ -77,18 +77,21 @@
                     @enderror
                 </div>
 
-                {{-- Recordarme --}}
-                <div class="flex items-center gap-2 mb-6">
-                    <input id="remember"
-                           type="checkbox"
-                           name="remember"
-                           {{ old('remember') ? 'checked' : '' }}
-                           class="h-4 w-4 rounded border-slate-300 text-indigo-600
-                                  focus:ring-indigo-500 cursor-pointer">
-                    <label for="remember"
-                           class="text-sm text-slate-600 cursor-pointer select-none">
-                        Recordarme
+                {{-- Recordarme + olvidé contraseña --}}
+                <div class="flex items-center justify-between mb-6">
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input id="remember"
+                               type="checkbox"
+                               name="remember"
+                               {{ old('remember') ? 'checked' : '' }}
+                               class="h-4 w-4 rounded border-slate-300 text-indigo-600
+                                      focus:ring-indigo-500 cursor-pointer">
+                        <span class="text-sm text-slate-600 select-none">Recordarme</span>
                     </label>
+                    <a href="{{ route('admin.password.request') }}"
+                       class="text-sm text-indigo-600 hover:text-indigo-700 transition-colors">
+                        ¿Olvidaste tu contraseña?
+                    </a>
                 </div>
 
                 <button type="submit"

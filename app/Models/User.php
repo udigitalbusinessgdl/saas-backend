@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Mail\PasswordResetMail;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -12,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Mail;
 
 #[Fillable(['name', 'email', 'password', 'is_super_admin', 'created_by'])]
 #[Hidden(['password', 'remember_token'])]
@@ -109,5 +111,17 @@ class User extends Authenticatable
     public function shouldSuggestInitialPasswordChange(): bool
     {
         return $this->first_login_at !== null && $this->password_changed_at === null;
+    }
+
+    /**
+     * Override del notification default de Laravel: envía nuestro Mailable
+     * propio vía mailer del sistema en lugar de la notificación genérica.
+     * Esto nos da control sobre el template y la URL del link.
+     */
+    public function sendPasswordResetNotification($token): void
+    {
+        $url = route('admin.password.reset', ['token' => $token, 'email' => $this->email]);
+
+        Mail::to($this->email)->send(new PasswordResetMail($this, $url));
     }
 }
