@@ -47,9 +47,17 @@
                             </tr>
                             @if($appointment->topic)
                             <tr>
-                                <td style="padding:10px 14px;font-size:13px;color:#64748b;vertical-align:top;">Asunto</td>
-                                <td style="padding:10px 14px;font-size:14px;color:#0f172a;line-height:1.5;">{{ $appointment->topic }}</td>
+                                <td style="padding:10px 14px;font-size:13px;color:#64748b;vertical-align:top;border-bottom:1px solid #e2e8f0;">Asunto</td>
+                                <td style="padding:10px 14px;font-size:14px;color:#0f172a;line-height:1.5;border-bottom:1px solid #e2e8f0;">{{ $appointment->topic }}</td>
                             </tr>
+                            @endif
+
+                            {{-- Atributos dinámicos del appointment_type del tenant. --}}
+                            @if($appointment->appointmentType && ! empty($appointment->attributes))
+                                @include('emails._partials.attributes-rows', [
+                                    'attributes' => $appointment->attributes,
+                                    'schema'     => $appointment->appointmentType->attributes_schema ?? [],
+                                ])
                             @endif
                         </table>
                     </td>

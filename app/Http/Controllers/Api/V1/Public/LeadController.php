@@ -31,15 +31,21 @@ class LeadController extends Controller
             ->where('status', ContentStatus::Published)
             ->firstOrFail();
 
+        // Tipo de lead activo del tenant (modelo B: 0 o 1). Puede ser null si
+        // el super-admin no le asignó tipo — el lead se crea sin tipo.
+        $leadType = $tenant->activeLeadType();
+
         $lead = Lead::create([
-            'tenant_id'  => $tenant->id,
-            'product_id' => $product->id,
-            'name'       => $request->input('name'),
-            'email'      => $request->input('email'),
-            'phone'      => $request->input('phone'),
-            'message'    => $request->input('message'),
-            'status'     => LeadStatus::New_,
-            'meta'       => [
+            'tenant_id'    => $tenant->id,
+            'product_id'   => $product->id,
+            'lead_type_id' => $leadType?->id,
+            'name'         => $request->input('name'),
+            'email'        => $request->input('email'),
+            'phone'        => $request->input('phone'),
+            'message'      => $request->input('message'),
+            'attributes'   => $request->input('attributes', []),
+            'status'       => LeadStatus::New_,
+            'meta'         => [
                 'ip'         => substr((string) $request->ip(), 0, 45),
                 'user_agent' => substr((string) $request->userAgent(), 0, 250),
                 'referrer'   => substr((string) $request->headers->get('referer'), 0, 250),

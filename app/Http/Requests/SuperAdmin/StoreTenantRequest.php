@@ -29,6 +29,11 @@ class StoreTenantRequest extends FormRequest
             'product_type_ids'   => ['nullable', 'array'],
             'product_type_ids.*' => ['integer', Rule::exists('product_types', 'id')],
 
+            // Tipo único activo por tenant (modelo B). La pivot soporta N:N,
+            // pero la UI/regla restringe a 1 tipo seleccionable por módulo.
+            'lead_type_id'        => ['nullable', 'integer', Rule::exists('lead_types', 'id')],
+            'appointment_type_id' => ['nullable', 'integer', Rule::exists('appointment_types', 'id')],
+
             // Logo: archivo subido al bucket R2. Las reglas image+mimes cubren
             // jpg/png/webp/svg; el TenantBrandingService valida una segunda vez
             // como defensa en profundidad.

@@ -26,8 +26,11 @@ use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\SuperAdmin\DashboardController as SuperAdminDashboardController;
 use App\Http\Controllers\SuperAdmin\ImpersonationController;
 use App\Http\Controllers\SuperAdmin\ProfileController as SuperAdminProfileController;
+use App\Http\Controllers\SuperAdmin\AppointmentTypeController as SuperAdminAppointmentTypeController;
+use App\Http\Controllers\SuperAdmin\LeadTypeController as SuperAdminLeadTypeController;
 use App\Http\Controllers\SuperAdmin\ProductTypeController as SuperAdminProductTypeController;
 use App\Http\Controllers\SuperAdmin\TenantController as SuperAdminTenantController;
+use App\Http\Controllers\SuperAdmin\TenantTransferController as SuperAdminTenantTransferController;
 use App\Http\Controllers\SuperAdmin\UserController as SuperAdminUserController;
 use Illuminate\Support\Facades\Route;
 
@@ -236,6 +239,12 @@ Route::prefix('super-admin')
         Route::get('tenants', [SuperAdminTenantController::class, 'index'])->name('tenants.index');
         Route::get('tenants/create', [SuperAdminTenantController::class, 'create'])->name('tenants.create');
         Route::post('tenants', [SuperAdminTenantController::class, 'store'])->name('tenants.store');
+
+        // ── Export/Import de configuración (staging → prod) ─────────────────
+        Route::get('tenants/import',  [SuperAdminTenantTransferController::class, 'importForm'])->name('tenants.import.form');
+        Route::post('tenants/import', [SuperAdminTenantTransferController::class, 'importStore'])->name('tenants.import.store');
+        Route::get('tenants/{tenant}/export', [SuperAdminTenantTransferController::class, 'export'])->name('tenants.export');
+
         Route::get('tenants/{tenant}/credentials', [SuperAdminTenantController::class, 'showCredentials'])->name('tenants.credentials');
         Route::get('tenants/{tenant}/edit', [SuperAdminTenantController::class, 'edit'])->name('tenants.edit');
         Route::put('tenants/{tenant}', [SuperAdminTenantController::class, 'update'])->name('tenants.update');
@@ -258,6 +267,22 @@ Route::prefix('super-admin')
         Route::get('product-types/{product_type}/edit',[SuperAdminProductTypeController::class, 'edit'])->name('product-types.edit');
         Route::put('product-types/{product_type}',     [SuperAdminProductTypeController::class, 'update'])->name('product-types.update');
         Route::delete('product-types/{product_type}',  [SuperAdminProductTypeController::class, 'destroy'])->name('product-types.destroy');
+
+        // ── Tipos de lead ───────────────────────────────────────────────────
+        Route::get('lead-types',                  [SuperAdminLeadTypeController::class, 'index'])->name('lead-types.index');
+        Route::get('lead-types/create',           [SuperAdminLeadTypeController::class, 'create'])->name('lead-types.create');
+        Route::post('lead-types',                 [SuperAdminLeadTypeController::class, 'store'])->name('lead-types.store');
+        Route::get('lead-types/{lead_type}/edit', [SuperAdminLeadTypeController::class, 'edit'])->name('lead-types.edit');
+        Route::put('lead-types/{lead_type}',      [SuperAdminLeadTypeController::class, 'update'])->name('lead-types.update');
+        Route::delete('lead-types/{lead_type}',   [SuperAdminLeadTypeController::class, 'destroy'])->name('lead-types.destroy');
+
+        // ── Tipos de cita ───────────────────────────────────────────────────
+        Route::get('appointment-types',                         [SuperAdminAppointmentTypeController::class, 'index'])->name('appointment-types.index');
+        Route::get('appointment-types/create',                  [SuperAdminAppointmentTypeController::class, 'create'])->name('appointment-types.create');
+        Route::post('appointment-types',                        [SuperAdminAppointmentTypeController::class, 'store'])->name('appointment-types.store');
+        Route::get('appointment-types/{appointment_type}/edit', [SuperAdminAppointmentTypeController::class, 'edit'])->name('appointment-types.edit');
+        Route::put('appointment-types/{appointment_type}',      [SuperAdminAppointmentTypeController::class, 'update'])->name('appointment-types.update');
+        Route::delete('appointment-types/{appointment_type}',   [SuperAdminAppointmentTypeController::class, 'destroy'])->name('appointment-types.destroy');
 
         // ── Super-admins (cross-tenant users con bypass total) ──────────────
         Route::get('users',                          [SuperAdminUserController::class, 'index'])->name('users.index');

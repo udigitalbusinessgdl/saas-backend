@@ -24,10 +24,12 @@ class Lead extends Model
 
     protected $fillable = [
         'product_id',
+        'lead_type_id',
         'name',
         'email',
         'phone',
         'message',
+        'attributes',
         'status',
         'contacted_at',
         'contacted_by',
@@ -40,12 +42,30 @@ class Lead extends Model
             'status'       => LeadStatus::class,
             'contacted_at' => 'datetime',
             'meta'         => 'array',
+            'attributes'   => 'array',
         ];
     }
 
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    public function leadType(): BelongsTo
+    {
+        return $this->belongsTo(LeadType::class);
+    }
+
+    /**
+     * Lee un atributo del JSON `attributes` (los específicos del tipo).
+     * Llamado `attr` (no `attribute`) para evitar colisión con la propiedad
+     * interna `Model::$attributes`.
+     */
+    public function attr(string $key, mixed $default = null): mixed
+    {
+        $bag = $this->getAttribute('attributes') ?? [];
+
+        return $bag[$key] ?? $default;
     }
 
     public function contactedBy(): BelongsTo

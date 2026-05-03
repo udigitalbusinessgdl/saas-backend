@@ -32,6 +32,9 @@ class UpdateTenantRequest extends FormRequest
             'product_type_ids'   => ['nullable', 'array'],
             'product_type_ids.*' => ['integer', Rule::exists('product_types', 'id')],
 
+            'lead_type_id'        => ['nullable', 'integer', Rule::exists('lead_types', 'id')],
+            'appointment_type_id' => ['nullable', 'integer', Rule::exists('appointment_types', 'id')],
+
             'logo_file' => [
                 'nullable',
                 'file',

@@ -22,15 +22,19 @@ class AppointmentController extends Controller
 
         $tenant = app('tenant');
 
+        $appointmentType = $tenant->activeAppointmentType();
+
         $appointment = Appointment::create([
-            'tenant_id'    => $tenant->id,
-            'name'         => $request->input('name'),
-            'email'        => $request->input('email'),
-            'phone'        => $request->input('phone'),
-            'topic'        => $request->input('topic'),
-            'requested_at' => $request->input('requested_at'),
-            'status'       => AppointmentStatus::Pending,
-            'meta'         => [
+            'tenant_id'           => $tenant->id,
+            'appointment_type_id' => $appointmentType?->id,
+            'name'                => $request->input('name'),
+            'email'               => $request->input('email'),
+            'phone'               => $request->input('phone'),
+            'topic'               => $request->input('topic'),
+            'requested_at'        => $request->input('requested_at'),
+            'attributes'          => $request->input('attributes', []),
+            'status'              => AppointmentStatus::Pending,
+            'meta'                => [
                 'ip'         => substr((string) $request->ip(), 0, 45),
                 'user_agent' => substr((string) $request->userAgent(), 0, 250),
                 'referrer'   => substr((string) $request->headers->get('referer'), 0, 250),

@@ -23,10 +23,12 @@ class Appointment extends Model
 
     protected $fillable = [
         'lead_id',
+        'appointment_type_id',
         'name',
         'email',
         'phone',
         'topic',
+        'attributes',
         'requested_at',
         'status',
         'decided_at',
@@ -42,12 +44,29 @@ class Appointment extends Model
             'decided_at'   => 'datetime',
             'status'       => AppointmentStatus::class,
             'meta'         => 'array',
+            'attributes'   => 'array',
         ];
+    }
+
+    public function appointmentType(): BelongsTo
+    {
+        return $this->belongsTo(AppointmentType::class);
     }
 
     public function decidedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'decided_by');
+    }
+
+    /**
+     * Lee un atributo del JSON `attributes` (los específicos del tipo).
+     * Ver Lead::attr() para el rationale del nombre.
+     */
+    public function attr(string $key, mixed $default = null): mixed
+    {
+        $bag = $this->getAttribute('attributes') ?? [];
+
+        return $bag[$key] ?? $default;
     }
 
     /**

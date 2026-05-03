@@ -63,6 +63,43 @@ class Tenant extends Model
         return $this->productTypes()->where('slug', $slug)->exists();
     }
 
+    /**
+     * Tipos de lead asignados al tenant. MVP modelo B: la regla de negocio
+     * permite UN solo tipo activo por tenant (validado en aplicación), pero
+     * la pivot soporta N:N para migración futura al modelo A.
+     */
+    public function leadTypes(): BelongsToMany
+    {
+        return $this->belongsToMany(LeadType::class, 'tenant_lead_types')
+            ->withTimestamps();
+    }
+
+    /**
+     * Tipo de lead activo para este tenant (modelo B: 1 por tenant).
+     * Devuelve null si el tenant no tiene tipo asignado todavía.
+     */
+    public function activeLeadType(): ?LeadType
+    {
+        return $this->leadTypes()->first();
+    }
+
+    /**
+     * Tipos de cita asignados al tenant. Mismas reglas que leadTypes.
+     */
+    public function appointmentTypes(): BelongsToMany
+    {
+        return $this->belongsToMany(AppointmentType::class, 'tenant_appointment_types')
+            ->withTimestamps();
+    }
+
+    /**
+     * Tipo de cita activo para este tenant (modelo B: 1 por tenant).
+     */
+    public function activeAppointmentType(): ?AppointmentType
+    {
+        return $this->appointmentTypes()->first();
+    }
+
     // ─── Status helpers ───────────────────────────────────────────────────────
 
     public function isActive(): bool    { return $this->status === 'active'; }

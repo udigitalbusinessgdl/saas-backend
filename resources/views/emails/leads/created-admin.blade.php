@@ -49,9 +49,17 @@
                             @endif
                             @if($lead->message)
                             <tr>
-                                <td style="padding:10px 14px;font-size:13px;color:#64748b;vertical-align:top;">Mensaje</td>
-                                <td style="padding:10px 14px;font-size:14px;color:#0f172a;line-height:1.5;">{{ $lead->message }}</td>
+                                <td style="padding:10px 14px;font-size:13px;color:#64748b;vertical-align:top;border-bottom:1px solid #e2e8f0;">Mensaje</td>
+                                <td style="padding:10px 14px;font-size:14px;color:#0f172a;line-height:1.5;border-bottom:1px solid #e2e8f0;">{{ $lead->message }}</td>
                             </tr>
+                            @endif
+
+                            {{-- Atributos dinámicos del lead_type del tenant. --}}
+                            @if($lead->leadType && ! empty($lead->attributes))
+                                @include('emails._partials.attributes-rows', [
+                                    'attributes' => $lead->attributes,
+                                    'schema'     => $lead->leadType->attributes_schema ?? [],
+                                ])
                             @endif
                         </table>
                     </td>

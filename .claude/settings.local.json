@@ -5,7 +5,8 @@
       "Bash(composer -V)",
       "Bash(composer dump-autoload *)",
       "Bash(php artisan *)",
-      "Bash(php -m)"
+      "Bash(php -m)",
+      "Bash(git stash *)"
     ]
   }
 }

@@ -36,16 +36,67 @@ class SiteSettingController extends Controller
         $enabledModules = $tenant?->enabled_modules ?? [];
         $enabledModules = is_array($enabledModules) ? array_values($enabledModules) : [];
 
+        // Schemas de los tipos activos de lead y cita. El frontend los usa
+        // para renderizar los inputs dinámicos del form público. Devolvemos
+        // null cuando el módulo está apagado o el tenant no tiene tipo
+        // asignado — el frontend interpreta null como "solo campos comunes".
+        $leadFormSchema        = $this->resolveSchema($tenant, 'leads');
+        $appointmentFormSchema = $this->resolveSchema($tenant, 'appointments');
+
         return response()->json([
             'data' => [
-                'phone'            => $phone,
-                'email'            => $email,
-                'whatsapp'         => $whatsapp,
-                'social'           => $social,
-                'visibility_flags' => $flags,
-                'enabled_modules'  => $enabledModules,
+                'phone'                   => $phone,
+                'email'                   => $email,
+                'whatsapp'                => $whatsapp,
+                'social'                  => $social,
+                'visibility_flags'        => $flags,
+                'enabled_modules'         => $enabledModules,
+                'lead_form_schema'        => $leadFormSchema,
+                'appointment_form_schema' => $appointmentFormSchema,
             ],
         ]);
+    }
+
+    /**
+     * Devuelve el schema sanitizado del tipo activo del tenant para `$module`,
+     * o null si el módulo no está habilitado o no hay tipo asignado. Limpia
+     * keys internas (options_text si quedaran) y normaliza shape para el
+     * frontend.
+     */
+    private function resolveSchema(?\App\Models\Tenant $tenant, string $module): ?array
+    {
+        if (! $tenant || ! in_array($module, $tenant->enabled_modules ?? [], true)) {
+            return null;
+        }
+
+        $type = $module === 'leads'
+            ? $tenant->activeLeadType()
+            : $tenant->activeAppointmentType();
+
+        if (! $type) {
+            return null;
+        }
+
+        return collect($type->attributes_schema ?? [])
+            ->map(function (array $def): array {
+                $out = [
+                    'key'      => $def['key']      ?? '',
+                    'label'    => $def['label']    ?? '',
+                    'type'     => $def['type']     ?? 'string',
+                    'required' => ! empty($def['required']),
+                ];
+                if (! empty($def['help']))  $out['help']  = $def['help'];
+                if (! empty($def['group'])) $out['group'] = $def['group'];
+                if (! empty($def['options']) && is_array($def['options'])) {
+                    $out['options'] = array_values(array_map(fn ($o) => [
+                        'value' => $o['value'] ?? '',
+                        'label' => $o['label'] ?? '',
+                    ], $def['options']));
+                }
+                return $out;
+            })
+            ->values()
+            ->all();
     }
 
     // ─── Helpers ──────────────────────────────────────────────────────────────

@@ -87,6 +87,11 @@ class TenantController extends Controller
             // Tenant nuevo: sin productos previos, sync directo.
             $tenant->productTypes()->sync($data['product_type_ids'] ?? []);
 
+            // Tipos de lead y cita: modelo B (0 o 1 tipo activo por tenant).
+            // El sync con array vacío desasigna; con [id] asigna el único activo.
+            $tenant->leadTypes()->sync(array_filter([$data['lead_type_id'] ?? null]));
+            $tenant->appointmentTypes()->sync(array_filter([$data['appointment_type_id'] ?? null]));
+
             $adminUser = $this->users->createTenantUser(
                 tenant: $tenant,
                 data: [
@@ -189,6 +194,36 @@ class TenantController extends Controller
 
         // Sincroniza tipos asignados después de validar bloqueo.
         $tenant->productTypes()->sync($newTypeIds);
+
+        // ── Lead/Appointment types: misma política de bloqueo de desasignación ──
+        $newLeadTypeId        = $data['lead_type_id'] ?? null;
+        $currentLeadTypeId    = $tenant->leadTypes()->value('lead_types.id');
+        if ($currentLeadTypeId && $currentLeadTypeId !== (int) $newLeadTypeId) {
+            $blocked = \App\Models\Lead::where('tenant_id', $tenant->id)
+                ->where('lead_type_id', $currentLeadTypeId)
+                ->exists();
+            if ($blocked) {
+                $label = \App\Models\LeadType::whereKey($currentLeadTypeId)->value('label');
+                return back()->withInput()->withErrors(['lead_type_id' =>
+                    "No puedes desasignar el tipo de lead '{$label}': hay leads del tenant con ese tipo."]);
+            }
+        }
+
+        $newAppointmentTypeId        = $data['appointment_type_id'] ?? null;
+        $currentAppointmentTypeId    = $tenant->appointmentTypes()->value('appointment_types.id');
+        if ($currentAppointmentTypeId && $currentAppointmentTypeId !== (int) $newAppointmentTypeId) {
+            $blocked = \App\Models\Appointment::where('tenant_id', $tenant->id)
+                ->where('appointment_type_id', $currentAppointmentTypeId)
+                ->exists();
+            if ($blocked) {
+                $label = \App\Models\AppointmentType::whereKey($currentAppointmentTypeId)->value('label');
+                return back()->withInput()->withErrors(['appointment_type_id' =>
+                    "No puedes desasignar el tipo de cita '{$label}': hay citas del tenant con ese tipo."]);
+            }
+        }
+
+        $tenant->leadTypes()->sync(array_filter([$newLeadTypeId]));
+        $tenant->appointmentTypes()->sync(array_filter([$newAppointmentTypeId]));
 
         // Orden importante: si llegan ambos `logo_file` y `remove_logo=1`, el
         // upload prevalece — el service borra el viejo automáticamente. Si

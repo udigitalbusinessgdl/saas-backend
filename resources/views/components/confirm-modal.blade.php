@@ -7,13 +7,24 @@
     atributo `data-confirm` en cualquier <form> o <a>:
 
         <form data-confirm="¿Archivar este lead?"
-              data-confirm-variant="danger"           {{-- danger | warn | primary --}}
-              data-confirm-action="Archivar"          {{-- texto del botón OK --}}
-              data-confirm-title="¿Archivar lead?">   {{-- título opcional --}}
+              data-confirm-variant="danger"
+              data-confirm-action="Archivar"
+              data-confirm-title="¿Archivar lead?">
+
+    Atributos soportados:
+      - data-confirm          (mensaje, requerido)
+      - data-confirm-variant  ("danger" | "warn" | "primary"; default "danger")
+      - data-confirm-action   (texto del botón OK; default "Confirmar")
+      - data-confirm-title    (título del modal; default "Confirmar acción")
 
     El handler vive en resources/js/app.js y captura submits/clicks con
     `data-confirm`. El usuario puede cancelar con ESC, click fuera del card,
     o el botón Cancelar.
+
+    Nota: Blade NO soporta comentarios anidados — un `--}}` interno cerraría
+    el bloque externo y el resto se renderizaría como texto literal en la
+    página. Por eso aquí no se documenta inline con {{-- ... --}}, sino
+    listando los atributos abajo del ejemplo.
 --}}
 <dialog id="confirm-modal" class="confirm-modal" aria-labelledby="confirm-modal-title">
     <div class="confirm-modal-card">

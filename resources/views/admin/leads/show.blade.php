@@ -120,6 +120,14 @@
         </div>
     @endif
 
+    {{-- Atributos dinámicos según el lead_type del tenant. Si no hay schema
+         o no hay valores, el partial no renderiza nada. --}}
+    @include('admin.partials._attributes-card', [
+        'attributes' => $lead->attributes ?? [],
+        'schema'     => $lead->leadType?->attributes_schema ?? [],
+        'title'      => 'Información adicional',
+    ])
+
     {{-- Acciones --}}
     @php $transitions = $lead->status->allowedTransitionsFromAdmin(); @endphp
     @if(! empty($transitions) || $canSchedule || auth()->user()->can('delete', $lead))

@@ -13,12 +13,20 @@
 
     <div class="flex items-center justify-between">
         <h1 class="page-title">Tenants</h1>
-        <a href="{{ route('super-admin.tenants.create') }}" class="btn-primary">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
-            </svg>
-            Nuevo tenant
-        </a>
+        <div class="flex items-center gap-2">
+            <a href="{{ route('super-admin.tenants.import.form') }}" class="btn-secondary">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 16.5v2.25A2.25 2.25 0 006.75 21h10.5A2.25 2.25 0 0019.5 18.75V16.5M7.5 11.25l4.5-4.5m0 0l4.5 4.5M12 6.75v10.5"/>
+                </svg>
+                Importar tenant
+            </a>
+            <a href="{{ route('super-admin.tenants.create') }}" class="btn-primary">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                </svg>
+                Nuevo tenant
+            </a>
+        </div>
     </div>
 
     {{-- ── Filtros + búsqueda ─────────────────────────────────────────────── --}}
@@ -132,6 +140,11 @@
                                 @include('admin.partials._row-action', [
                                     'icon'=>'edit','label'=>'Editar',
                                     'href'=>route('super-admin.tenants.edit', $tenant),'variant'=>'info',
+                                ])
+
+                                @include('admin.partials._row-action', [
+                                    'icon'=>'download','label'=>'Exportar configuración',
+                                    'href'=>route('super-admin.tenants.export', $tenant),'variant'=>'neutral',
                                 ])
 
                                 @if($tenant->isActive())

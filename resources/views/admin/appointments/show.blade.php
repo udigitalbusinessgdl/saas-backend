@@ -111,6 +111,13 @@
         </div>
     @endif
 
+    {{-- Atributos dinámicos según el appointment_type del tenant. --}}
+    @include('admin.partials._attributes-card', [
+        'attributes' => $appointment->attributes ?? [],
+        'schema'     => $appointment->appointmentType?->attributes_schema ?? [],
+        'title'      => 'Información adicional',
+    ])
+
     {{-- Nota de la decisión (si existe) --}}
     @if($appointment->decision_note)
         <div class="bg-slate-50 border border-slate-200 rounded-lg p-4 text-sm">

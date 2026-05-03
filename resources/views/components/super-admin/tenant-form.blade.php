@@ -14,11 +14,16 @@
         // habilitados por default. old() prevalece sobre tenant tras error.
         'enabled_modules'  => old('enabled_modules', $tenant?->enabled_modules ?? $defaultModules),
         // Tipos asignados (IDs). Si tenant existe, lo carga de la pivot.
-        'product_type_ids' => old('product_type_ids', $tenant?->productTypes->pluck('id')->all() ?? []),
+        'product_type_ids'   => old('product_type_ids', $tenant?->productTypes->pluck('id')->all() ?? []),
+        // Modelo B: un solo tipo activo por tenant. Single value.
+        'lead_type_id'        => old('lead_type_id', $tenant?->leadTypes->first()?->id),
+        'appointment_type_id' => old('appointment_type_id', $tenant?->appointmentTypes->first()?->id),
     ];
     $modulesCatalog = config('modules.modules', []);
     $groupsCatalog  = config('modules.groups', []);
     $availableTypes = \App\Models\ProductType::orderBy('label')->get();
+    $availableLeadTypes        = \App\Models\LeadType::orderBy('label')->get();
+    $availableAppointmentTypes = \App\Models\AppointmentType::orderBy('label')->get();
     $supportedCurrencies = config('currencies.supported', ['MXN', 'USD', 'EUR']);
 @endphp
 
@@ -169,6 +174,63 @@
         @error('product_type_ids') <p class="form-error">{{ $message }}</p> @enderror
         @error('product_type_ids.*') <p class="form-error">{{ $message }}</p> @enderror
     @endif
+</div>
+
+{{-- ── Tipos de lead y cita ─────────────────────────────────────────────────── --}}
+<div class="form-card-section">
+    <div>
+        <h3 class="form-card-section-title">Tipos de lead y cita</h3>
+        <p class="form-card-section-subtitle">
+            El tenant puede tener UN tipo de lead y UN tipo de cita activos. Definen qué
+            campos extra captura el form público (más allá de los comunes).
+            Si no asignas tipo, el form solo expone los campos comunes.
+            No podrás desasignar un tipo si ya hay registros con él.
+        </p>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+            <label class="form-label">Tipo de lead activo</label>
+            @if($availableLeadTypes->isEmpty())
+                <p class="text-xs text-slate-500 italic mt-1">
+                    No hay tipos de lead definidos.
+                    <a href="{{ route('super-admin.lead-types.create') }}" class="underline">Crea uno</a>.
+                </p>
+            @else
+                <select name="lead_type_id" class="form-select">
+                    <option value="">— Sin tipo (solo campos comunes) —</option>
+                    @foreach($availableLeadTypes as $lt)
+                        <option value="{{ $lt->id }}"
+                            @selected((int) $values['lead_type_id'] === $lt->id)>
+                            {{ $lt->label }} ({{ count($lt->attributes_schema ?? []) }} atributos)
+                        </option>
+                    @endforeach
+                </select>
+                @error('lead_type_id') <p class="form-error">{{ $message }}</p> @enderror
+            @endif
+        </div>
+
+        <div>
+            <label class="form-label">Tipo de cita activo</label>
+            @if($availableAppointmentTypes->isEmpty())
+                <p class="text-xs text-slate-500 italic mt-1">
+                    No hay tipos de cita definidos.
+                    <a href="{{ route('super-admin.appointment-types.create') }}" class="underline">Crea uno</a>.
+                </p>
+            @else
+                <select name="appointment_type_id" class="form-select">
+                    <option value="">— Sin tipo (solo campos comunes) —</option>
+                    @foreach($availableAppointmentTypes as $at)
+                        <option value="{{ $at->id }}"
+                            @selected((int) $values['appointment_type_id'] === $at->id)>
+                            {{ $at->label }} ({{ count($at->attributes_schema ?? []) }} atributos)
+                        </option>
+                    @endforeach
+                </select>
+                @error('appointment_type_id') <p class="form-error">{{ $message }}</p> @enderror
+            @endif
+        </div>
+    </div>
 </div>
 
 {{-- ── Moneda por defecto ──────────────────────────────────────────────────── --}}
