@@ -2,11 +2,15 @@
 
 namespace App\Services\Tenant;
 
+use App\Models\BlogPost;
+use App\Models\Collaborator;
+use App\Models\Gallery;
 use App\Models\Location;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\SiteSetting;
 use App\Models\Tenant;
+use App\Models\Testimonial;
 
 /**
  * Serializa la configuración de un tenant a un payload JSON portable
@@ -59,6 +63,13 @@ class TenantExportService
             $payload['product_categories'] = $this->serializeCategories($tenant);
             $payload['products']           = $this->serializeProducts($tenant);
         }
+
+        // Secciones de contenido portal (extensión v1.1, campos opcionales:
+        // los exports anteriores que no los traen siguen siendo válidos).
+        $payload['blog_posts']    = $this->serializeBlogPosts($tenant);
+        $payload['testimonials']  = $this->serializeTestimonials($tenant);
+        $payload['galleries']     = $this->serializeGalleries($tenant);
+        $payload['collaborators'] = $this->serializeCollaborators($tenant);
 
         return $payload;
     }
@@ -208,6 +219,133 @@ class TenantExportService
                     ])->values()->all(),
                 ];
             })
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Blog posts: solo data textual + URL de la imagen destacada (si la hay).
+     * El importer descargará la imagen siguiendo la misma política que
+     * productos: 1 imagen → MediaAsset, vínculo a `featured_media_id`.
+     */
+    private function serializeBlogPosts(Tenant $tenant): array
+    {
+        return BlogPost::query()
+            ->where('tenant_id', $tenant->id)
+            ->with(['translations', 'featuredMedia'])
+            ->orderByDesc('published_at')
+            ->get()
+            ->map(fn (BlogPost $post) => [
+                'slug'                => $post->slug,
+                'status'              => $post->status instanceof \BackedEnum ? $post->status->value : $post->status,
+                'published_at'        => $post->published_at?->toIso8601String(),
+                'featured_image_url'  => $post->featuredMedia?->publicUrl(),
+                'translations'        => $post->translations->map(fn ($t) => [
+                    'lang_code'        => $t->lang_code,
+                    'title'            => $t->title,
+                    'subtitle'         => $t->subtitle,
+                    'body'             => $t->body,
+                    'meta_title'       => $t->meta_title,
+                    'meta_description' => $t->meta_description,
+                ])->values()->all(),
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Testimonios: solo texto + datos del cliente. Avatar se omite — la mayoría
+     * de testimonios no traen foto, y agregar descarga complica el importer
+     * sin valor. Si en el futuro un tenant los usa, extender aquí.
+     */
+    private function serializeTestimonials(Tenant $tenant): array
+    {
+        return Testimonial::query()
+            ->where('tenant_id', $tenant->id)
+            ->with('translations')
+            ->orderBy('sort_order')
+            ->get()
+            ->map(fn (Testimonial $t) => [
+                'customer_name'  => $t->customer_name,
+                'customer_title' => $t->customer_title,
+                'rating'         => (int) $t->rating,
+                'status'         => $t->status instanceof \BackedEnum ? $t->status->value : $t->status,
+                'sort_order'     => (int) $t->sort_order,
+                'published_at'   => $t->published_at?->toIso8601String(),
+                'translations'   => $t->translations->map(fn ($tr) => [
+                    'lang_code' => $tr->lang_code,
+                    'body'      => $tr->body,
+                ])->values()->all(),
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Galleries: cada gallery con sus URLs de imágenes en orden.
+     *
+     * Política asimétrica vs productos: una gallery PUEDE tener decenas de
+     * imágenes (ej. 70 fotos de pasteles). El importer descargará TODAS las
+     * imágenes de la gallery — porque sin imágenes la gallery está vacía y
+     * no tiene sentido. El admin puede limpiar manualmente después.
+     *
+     * Si tenant no quiere bajarse N imágenes, simplemente no exporte
+     * con-products / o suba galleries en pelotas y luego ajuste.
+     */
+    private function serializeGalleries(Tenant $tenant): array
+    {
+        return Gallery::query()
+            ->where('tenant_id', $tenant->id)
+            ->with(['translations', 'media'])
+            ->orderBy('sort_order')
+            ->get()
+            ->map(fn (Gallery $g) => [
+                'slug'         => $g->slug,
+                'status'       => $g->status instanceof \BackedEnum ? $g->status->value : $g->status,
+                'sort_order'   => (int) $g->sort_order,
+                'published_at' => $g->published_at?->toIso8601String(),
+                'translations' => $g->translations->map(fn ($t) => [
+                    'lang_code'   => $t->lang_code,
+                    'name'        => $t->name,
+                    'description' => $t->description,
+                ])->values()->all(),
+                'items'        => $g->media->map(fn ($asset) => [
+                    'image_url' => $asset->publicUrl(),
+                    'caption'   => $asset->pivot->caption ?? null,
+                    'sort_order'=> (int) ($asset->pivot->sort_order ?? 0),
+                ])->values()->all(),
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Colaboradores (equipo): texto + redes + foto opcional. La foto, si
+     * existe, se descarga e iza como MediaAsset → photo_media_id.
+     */
+    private function serializeCollaborators(Tenant $tenant): array
+    {
+        return Collaborator::query()
+            ->where('tenant_id', $tenant->id)
+            ->with(['translations', 'photo'])
+            ->orderBy('sort_order')
+            ->get()
+            ->map(fn (Collaborator $c) => [
+                'slug'         => $c->slug,
+                'full_name'    => $c->full_name,
+                'role_label'   => $c->role_label,
+                'email'        => $c->email,
+                'phone'        => $c->phone,
+                'social'       => $c->social ?? null,
+                'photo_url'    => $c->photo?->publicUrl(),
+                'status'       => $c->status instanceof \BackedEnum ? $c->status->value : $c->status,
+                'sort_order'   => (int) $c->sort_order,
+                'published_at' => $c->published_at?->toIso8601String(),
+                'translations' => $c->translations->map(fn ($t) => [
+                    'lang_code' => $t->lang_code,
+                    'bio'       => $t->bio,
+                ])->values()->all(),
+            ])
             ->values()
             ->all();
     }

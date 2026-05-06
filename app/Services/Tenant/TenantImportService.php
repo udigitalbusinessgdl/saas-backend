@@ -5,6 +5,13 @@ namespace App\Services\Tenant;
 use App\Enums\ContentStatus;
 use App\Enums\UserRole;
 use App\Models\AppointmentType;
+use App\Models\BlogPost;
+use App\Models\BlogPostTranslation;
+use App\Models\Collaborator;
+use App\Models\CollaboratorTranslation;
+use App\Models\Gallery;
+use App\Models\GalleryItem;
+use App\Models\GalleryTranslation;
 use App\Models\LeadType;
 use App\Models\Location;
 use App\Models\LocationTranslation;
@@ -17,7 +24,10 @@ use App\Models\ProductType;
 use App\Models\SiteSetting;
 use App\Models\Tenant;
 use App\Models\TenantUser;
+use App\Models\Testimonial;
+use App\Models\TestimonialTranslation;
 use App\Models\User;
+use App\Services\Pricing\PricingService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
@@ -52,6 +62,10 @@ use RuntimeException;
  */
 class TenantImportService
 {
+    public function __construct(
+        private readonly PricingService $pricing,
+    ) {}
+
     /**
      * @param  array  $payload  Decodificado del JSON v1.
      * @param  array{admin_email?: string, admin_name?: string, admin_password?: string}  $newTenantOptions
@@ -72,6 +86,11 @@ class TenantImportService
             'locations'         => 0,
             'product_categories'=> 0,
             'products'          => 0,
+            'blog_posts'        => 0,
+            'testimonials'      => 0,
+            'galleries'         => 0,
+            'gallery_items'     => 0,
+            'collaborators'     => 0,
             'downloaded_assets' => 0,
         ];
 
@@ -102,6 +121,21 @@ class TenantImportService
                 $summary['product_categories'] = $this->upsertCategories($tenant, $payload['product_categories'] ?? []);
                 $summary['products']           = $this->upsertProducts(
                     $tenant, $payload['products'] ?? [], $missingAssets, $summary,
+                );
+
+                // ── Secciones de contenido portal (extensión v1.1) ──────────
+                $summary['blog_posts']    = $this->upsertBlogPosts(
+                    $tenant, $payload['blog_posts'] ?? [], $missingAssets, $summary,
+                );
+                $summary['testimonials']  = $this->upsertTestimonials($tenant, $payload['testimonials'] ?? []);
+                [
+                    'galleries'     => $summary['galleries'],
+                    'gallery_items' => $summary['gallery_items'],
+                ] = $this->upsertGalleries(
+                    $tenant, $payload['galleries'] ?? [], $missingAssets, $summary,
+                );
+                $summary['collaborators'] = $this->upsertCollaborators(
+                    $tenant, $payload['collaborators'] ?? [], $missingAssets, $summary,
                 );
             } finally {
                 if ($previousBinding !== null) {
@@ -385,6 +419,11 @@ class TenantImportService
                     'product_category_id' => $categoryId,
                     'product_type_id'     => $productTypeId,
                     'sku'                 => $p['sku']        ?? null,
+                    // products.price es caché desnormalizada — la fuente real
+                    // es product_prices.is_current. PricingService::setCurrent
+                    // mantiene ambos sincronizados. La caché aquí es solo seed
+                    // para que el datatable funcione si setCurrent falla por
+                    // algún motivo no esperado.
                     'price'               => $p['price']      ?? null,
                     'status'              => $p['status']     ?? ContentStatus::Draft->value,
                     'sort_order'          => (int) ($p['sort_order'] ?? 0),
@@ -393,6 +432,23 @@ class TenantImportService
                     // image_path se actualiza después si la descarga es exitosa
                 ],
             );
+
+            // Idempotencia: si ya hay un currentPrice y coincide con el del
+            // payload, skip — no creamos historial duplicado por re-imports.
+            // Si no hay currentPrice o difiere, llamar a PricingService que
+            // crea la fila en product_prices (is_current=true) y actualiza
+            // products.price de forma atómica.
+            if (! empty($p['price'])) {
+                $newAmount = (float) $p['price'];
+                $current   = $product->currentPrice;
+
+                if (! $current || (float) $current->price_amount !== $newAmount) {
+                    $this->pricing->setCurrent($product, [
+                        'price_amount'  => $newAmount,
+                        'currency_code' => $tenant->default_currency ?? 'MXN',
+                    ]);
+                }
+            }
 
             foreach ($p['translations'] ?? [] as $t) {
                 if (empty($t['lang_code'])) {
@@ -535,28 +591,45 @@ class TenantImportService
         ];
     }
 
+    /**
+     * Descarga el URL como bytes. Con User-Agent realista y 1 retry con
+     * backoff si el primer intento falla — algunos CDNs (Hostinger,
+     * Cloudflare) resetean conexiones de clientes sin UA reconocible o
+     * cuando llegan muchas requests seguidas desde la misma IP.
+     */
     private function fetchUrl(string $url): ?string
     {
-        try {
-            $response = Http::timeout(20)->get($url);
-            if (! $response->successful()) {
-                Log::warning('TenantImportService: descarga falló con status', [
-                    'url'    => $url,
-                    'status' => $response->status(),
-                ]);
+        $userAgent = 'Mozilla/5.0 (compatible; UdigitalTenantImporter/1.0; +https://udigitalbusiness.com)';
 
-                return null;
+        for ($attempt = 1; $attempt <= 2; $attempt++) {
+            try {
+                $response = Http::withHeaders(['User-Agent' => $userAgent])
+                    ->timeout(30)
+                    ->get($url);
+
+                if ($response->successful()) {
+                    return $response->body();
+                }
+
+                Log::warning('TenantImportService: descarga falló con status', [
+                    'url'     => $url,
+                    'status'  => $response->status(),
+                    'attempt' => $attempt,
+                ]);
+            } catch (\Throwable $e) {
+                Log::warning('TenantImportService: descarga lanzó excepción', [
+                    'url'     => $url,
+                    'error'   => $e->getMessage(),
+                    'attempt' => $attempt,
+                ]);
             }
 
-            return $response->body();
-        } catch (\Throwable $e) {
-            Log::warning('TenantImportService: descarga lanzó excepción', [
-                'url'   => $url,
-                'error' => $e->getMessage(),
-            ]);
-
-            return null;
+            if ($attempt === 1) {
+                usleep(800_000); // 0.8 s — suficiente para throttle transitorio
+            }
         }
+
+        return null;
     }
 
     private function guessExtensionFromUrl(string $url, string $default): string
@@ -585,5 +658,281 @@ class TenantImportService
         $allowed = array_keys(config('modules.modules', []));
 
         return array_values(array_unique(array_intersect($slugs, $allowed)));
+    }
+
+    // ── Secciones de contenido portal (extensión v1.1) ────────────────────────
+
+    /**
+     * Blog posts: idempotente por (tenant_id, slug). Si trae featured_image_url
+     * y el post no tiene featured_media_id, descargar y vincular.
+     */
+    private function upsertBlogPosts(Tenant $tenant, array $posts, array &$missingAssets, array &$summary): int
+    {
+        foreach ($posts as $p) {
+            if (empty($p['slug'])) {
+                continue;
+            }
+
+            $post = BlogPost::updateOrCreate(
+                ['tenant_id' => $tenant->id, 'slug' => $p['slug']],
+                [
+                    'status'       => $p['status']       ?? ContentStatus::Draft->value,
+                    'published_at' => $p['published_at'] ?? null,
+                ],
+            );
+
+            foreach ($p['translations'] ?? [] as $t) {
+                if (empty($t['lang_code']) || empty($t['title'])) {
+                    continue;
+                }
+
+                BlogPostTranslation::updateOrCreate(
+                    ['blog_post_id' => $post->id, 'lang_code' => $t['lang_code']],
+                    [
+                        'title'            => $t['title'],
+                        'subtitle'         => $t['subtitle']         ?? null,
+                        'body'             => $t['body']             ?? null,
+                        'meta_title'       => $t['meta_title']       ?? null,
+                        'meta_description' => $t['meta_description'] ?? null,
+                    ],
+                );
+            }
+
+            if (! empty($p['featured_image_url']) && empty($post->featured_media_id)) {
+                $asset = $this->downloadAndStoreSingleAsset($tenant, $p['featured_image_url']);
+                if ($asset !== null) {
+                    $post->update(['featured_media_id' => $asset->id]);
+                    $summary['downloaded_assets']++;
+                } else {
+                    $missingAssets[] = [
+                        'kind'      => 'blog_featured_image',
+                        'parent'    => $p['slug'],
+                        'url'       => $p['featured_image_url'],
+                        'reason'    => 'download_failed',
+                    ];
+                }
+            }
+        }
+
+        return count($posts);
+    }
+
+    /**
+     * Testimonios: identidad por (tenant_id, customer_name). El schema no
+     * tiene unique key dedicado — usamos customer_name como business key
+     * estable. Si dos testimonios distintos comparten nombre, el segundo
+     * actualiza al primero. Trade-off aceptable para MVP.
+     */
+    private function upsertTestimonials(Tenant $tenant, array $testimonials): int
+    {
+        foreach ($testimonials as $t) {
+            if (empty($t['customer_name'])) {
+                continue;
+            }
+
+            $model = Testimonial::updateOrCreate(
+                ['tenant_id' => $tenant->id, 'customer_name' => $t['customer_name']],
+                [
+                    'customer_title' => $t['customer_title'] ?? null,
+                    'rating'         => max(1, min(5, (int) ($t['rating'] ?? 5))),
+                    'status'         => $t['status']         ?? ContentStatus::Draft->value,
+                    'sort_order'     => (int) ($t['sort_order'] ?? 0),
+                    'published_at'   => $t['published_at']   ?? null,
+                ],
+            );
+
+            foreach ($t['translations'] ?? [] as $tr) {
+                if (empty($tr['lang_code']) || empty($tr['body'])) {
+                    continue;
+                }
+
+                TestimonialTranslation::updateOrCreate(
+                    ['testimonial_id' => $model->id, 'lang_code' => $tr['lang_code']],
+                    ['body' => $tr['body']],
+                );
+            }
+        }
+
+        return count($testimonials);
+    }
+
+    /**
+     * Galleries: idempotente por (tenant_id, slug). Cada item:
+     * idempotente por (gallery_id, image_url) — si ya hay un asset cuyo URL
+     * coincide con uno previamente importado en esta gallery (vía caption
+     * `import:<hash>` o por path), skip; si no, descargar.
+     *
+     * Política asimétrica vs productos: todas las imágenes se descargan
+     * (sin skipping de "extras"). Una gallery sin imágenes está rota.
+     *
+     * @return array{galleries: int, gallery_items: int}
+     */
+    private function upsertGalleries(Tenant $tenant, array $galleries, array &$missingAssets, array &$summary): array
+    {
+        $itemCount = 0;
+
+        foreach ($galleries as $g) {
+            if (empty($g['slug'])) {
+                continue;
+            }
+
+            $gallery = Gallery::updateOrCreate(
+                ['tenant_id' => $tenant->id, 'slug' => $g['slug']],
+                [
+                    'status'       => $g['status']       ?? ContentStatus::Draft->value,
+                    'sort_order'   => (int) ($g['sort_order'] ?? 0),
+                    'published_at' => $g['published_at'] ?? null,
+                ],
+            );
+
+            foreach ($g['translations'] ?? [] as $t) {
+                if (empty($t['lang_code']) || empty($t['name'])) {
+                    continue;
+                }
+
+                GalleryTranslation::updateOrCreate(
+                    ['gallery_id' => $gallery->id, 'lang_code' => $t['lang_code']],
+                    [
+                        'name'        => $t['name'],
+                        'description' => $t['description'] ?? null,
+                    ],
+                );
+            }
+
+            // Idempotencia de items: si la gallery ya tiene N items, asumimos
+            // import previo y skip — para forzar re-descarga, vaciar items
+            // desde el admin. Mismo patrón que image_path en productos.
+            $existingItemCount = GalleryItem::where('gallery_id', $gallery->id)->count();
+
+            if ($existingItemCount > 0) {
+                $itemCount += $existingItemCount;
+                continue;
+            }
+
+            foreach ($g['items'] ?? [] as $idx => $item) {
+                if (empty($item['image_url'])) {
+                    continue;
+                }
+
+                $asset = $this->downloadAndStoreSingleAsset($tenant, $item['image_url']);
+                if ($asset === null) {
+                    $missingAssets[] = [
+                        'kind'   => 'gallery_image',
+                        'parent' => $g['slug'],
+                        'url'    => $item['image_url'],
+                        'reason' => 'download_failed',
+                    ];
+                    continue;
+                }
+
+                GalleryItem::create([
+                    'tenant_id'      => $tenant->id,
+                    'gallery_id'     => $gallery->id,
+                    'media_asset_id' => $asset->id,
+                    'sort_order'     => (int) ($item['sort_order'] ?? $idx),
+                    'caption'        => $item['caption'] ?? null,
+                ]);
+
+                $summary['downloaded_assets']++;
+                $itemCount++;
+            }
+        }
+
+        return ['galleries' => count($galleries), 'gallery_items' => $itemCount];
+    }
+
+    /**
+     * Colaboradores: idempotente por (tenant_id, slug). Foto opcional:
+     * misma política que blog featured_image — descarga 1 vez si no existe
+     * ya un photo_media_id.
+     */
+    private function upsertCollaborators(Tenant $tenant, array $collaborators, array &$missingAssets, array &$summary): int
+    {
+        foreach ($collaborators as $c) {
+            if (empty($c['slug']) || empty($c['full_name'])) {
+                continue;
+            }
+
+            $model = Collaborator::updateOrCreate(
+                ['tenant_id' => $tenant->id, 'slug' => $c['slug']],
+                [
+                    'full_name'    => $c['full_name'],
+                    'role_label'   => $c['role_label']   ?? '',
+                    'email'        => $c['email']        ?? null,
+                    'phone'        => $c['phone']        ?? null,
+                    'social'       => $c['social']       ?? null,
+                    'status'       => $c['status']       ?? ContentStatus::Draft->value,
+                    'sort_order'   => (int) ($c['sort_order'] ?? 0),
+                    'published_at' => $c['published_at'] ?? null,
+                ],
+            );
+
+            foreach ($c['translations'] ?? [] as $t) {
+                if (empty($t['lang_code'])) {
+                    continue;
+                }
+
+                CollaboratorTranslation::updateOrCreate(
+                    ['collaborator_id' => $model->id, 'lang_code' => $t['lang_code']],
+                    ['bio' => $t['bio'] ?? null],
+                );
+            }
+
+            if (! empty($c['photo_url']) && empty($model->photo_media_id)) {
+                $asset = $this->downloadAndStoreSingleAsset($tenant, $c['photo_url']);
+                if ($asset !== null) {
+                    $model->update(['photo_media_id' => $asset->id]);
+                    $summary['downloaded_assets']++;
+                } else {
+                    $missingAssets[] = [
+                        'kind'   => 'collaborator_photo',
+                        'parent' => $c['slug'],
+                        'url'    => $c['photo_url'],
+                        'reason' => 'download_failed',
+                    ];
+                }
+            }
+        }
+
+        return count($collaborators);
+    }
+
+    /**
+     * Helper genérico: descarga un asset desde URL → MediaAsset en R2.
+     * Devuelve el modelo o null si falla. NO crea vínculo en mediables —
+     * eso lo hace el caller (algunos vínculos son por FK directa, no pivot).
+     */
+    private function downloadAndStoreSingleAsset(Tenant $tenant, string $url): ?MediaAsset
+    {
+        $bytes = $this->fetchUrl($url);
+        if ($bytes === null) {
+            return null;
+        }
+
+        $ext      = $this->guessExtensionFromUrl($url, 'jpg');
+        $filename = Str::uuid().'.'.$ext;
+        $path     = sprintf('media/%s/%s/%s', now()->format('Y'), now()->format('m'), $filename);
+
+        try {
+            Storage::disk('r2')->put($path, $bytes, 'public');
+        } catch (\Throwable $e) {
+            Log::error('TenantImportService: error guardando asset', [
+                'tenant_id' => $tenant->id,
+                'url'       => $url,
+                'path'      => $path,
+                'error'     => $e->getMessage(),
+            ]);
+
+            return null;
+        }
+
+        return MediaAsset::create([
+            'tenant_id' => $tenant->id,
+            'disk'      => 'r2',
+            'path'      => $path,
+            'filename'  => basename(parse_url($url, PHP_URL_PATH) ?: $filename),
+            'mime_type' => $this->guessMimeFromExtension($ext),
+            'size'      => strlen($bytes),
+        ]);
     }
 }

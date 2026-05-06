@@ -6,7 +6,11 @@
       "Bash(composer dump-autoload *)",
       "Bash(php artisan *)",
       "Bash(php -m)",
-      "Bash(git stash *)"
+      "Bash(git stash *)",
+      "WebFetch(domain:pasteleriasamerica.com)",
+      "Bash(curl -sI \"https://pasteleriasamerica.com/_astro/postre1.Cvsb1sZI.webp\")",
+      "Bash(curl -sI \"https://pasteleriasamerica.com/_astro/postre2.DOcnG5uY.webp\")",
+      "Bash(php -l app/Services/Tenant/TenantImportService.php)"
     ]
   }
 }

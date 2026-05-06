@@ -21,9 +21,9 @@
     `data-confirm`. El usuario puede cancelar con ESC, click fuera del card,
     o el botón Cancelar.
 
-    Nota: Blade NO soporta comentarios anidados — un `--}}` interno cerraría
+    Nota: Blade NO soporta comentarios anidados — un de forma normal interno cerraría
     el bloque externo y el resto se renderizaría como texto literal en la
-    página. Por eso aquí no se documenta inline con {{-- ... --}}, sino
+    página. Por eso aquí no se documenta inline con forma normal, sino
     listando los atributos abajo del ejemplo.
 --}}
 <dialog id="confirm-modal" class="confirm-modal" aria-labelledby="confirm-modal-title">
