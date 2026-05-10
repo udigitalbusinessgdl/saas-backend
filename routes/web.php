@@ -44,6 +44,16 @@ Route::get('/', function () {
         : redirect()->route('admin.dashboard');
 });
 
+// ── Documentos legales (públicos, sin auth) ──────────────────────────────────
+// Servidos como vistas estáticas (cuerpo en config/legal.php + Blade).
+// Si en algún momento requieren lógica (selector de idioma, versionado por
+// fecha, etc.), promover a controller.
+Route::prefix('legal')->name('legal.')->group(function (): void {
+    Route::view('terminos',   'legal.terms')->name('terms');
+    Route::view('privacidad', 'legal.privacy')->name('privacy');
+    Route::view('cookies',    'legal.cookies')->name('cookies');
+});
+
 Route::prefix('admin')->name('admin.')->group(function (): void {
 
     // ── Autenticación (solo invitados) ────────────────────────────────────────
