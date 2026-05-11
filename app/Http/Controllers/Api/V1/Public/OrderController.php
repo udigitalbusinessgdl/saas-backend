@@ -46,7 +46,7 @@ class OrderController extends Controller
     public function show(string $pickupCode): JsonResponse
     {
         $order = Order::where('pickup_code', $pickupCode)
-            ->with(['items', 'location.esTranslation'])
+            ->with(['items', 'location.translations'])
             ->first();
 
         if (! $order) {
@@ -68,7 +68,7 @@ class OrderController extends Controller
     public function lookup(string $paymentIntentId): JsonResponse
     {
         $order = Order::where('payment_intent_id', $paymentIntentId)
-            ->with(['items', 'location.esTranslation'])
+            ->with(['items', 'location.translations'])
             ->first();
 
         if (! $order) {
@@ -88,8 +88,8 @@ class OrderController extends Controller
                 'status_label' => $order->status->label(),
                 'pickup_at'    => $order->pickup_at->toIso8601String(),
                 'location'     => [
-                    'name'    => $order->location->esTranslation?->name,
-                    'address' => $order->location->address,
+                    'name'    => $order->location?->translation()?->name,
+                    'address' => $order->location?->address,
                 ],
                 'total_cents'  => $order->total_cents,
                 'currency'     => $order->currency,

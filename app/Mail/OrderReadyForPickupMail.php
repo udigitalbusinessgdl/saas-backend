@@ -18,7 +18,9 @@ class OrderReadyForPickupMail extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: "Tu pedido {$this->order->order_number} está listo para recoger",
+            subject: __('emails.order.ready.subject', [
+                'number' => $this->order->order_number,
+            ]),
         );
     }
 

@@ -6,15 +6,19 @@ use App\Enums\ContentStatus;
 use App\Models\BlogPost;
 use App\Models\User;
 use App\Services\Audit\AuditService;
+use App\Services\Translation\TranslationUpserter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class BlogPostService
 {
+    private const TRANSLATABLE_FIELDS = ['title', 'subtitle', 'body', 'meta_title', 'meta_description'];
+
     public function store(array $data, ?User $user = null): BlogPost
     {
         return DB::transaction(function () use ($data, $user): BlogPost {
-            $slug = $this->uniqueSlug($data['slug'] ?? Str::slug($data['title']));
+            $primaryTitle = TranslationUpserter::primaryValue($data, 'title');
+            $slug         = $this->uniqueSlug($data['slug'] ?? Str::slug($primaryTitle ?? ''));
 
             $post = BlogPost::create([
                 'slug'              => $slug,
@@ -25,16 +29,13 @@ class BlogPostService
                 'updated_by'        => $user?->id,
             ]);
 
-            $post->translations()->create([
-                'lang_code'        => 'es',
-                'title'            => $data['title'],
-                'subtitle'         => $data['subtitle'] ?? null,
-                'body'             => $data['body'] ?? null,
-                'meta_title'       => $data['meta_title'] ?? null,
-                'meta_description' => $data['meta_description'] ?? null,
-            ]);
+            TranslationUpserter::upsert(
+                $post,
+                TranslationUpserter::fromRequest($data, 'translations', self::TRANSLATABLE_FIELDS),
+                self::TRANSLATABLE_FIELDS,
+            );
 
-            return $post->load('esTranslation');
+            return $post->load('translations', 'esTranslation');
         });
     }
 
@@ -55,18 +56,13 @@ class BlogPostService
                 'updated_by'        => $user?->id,
             ]);
 
-            $post->translations()->updateOrCreate(
-                ['lang_code' => 'es'],
-                [
-                    'title'            => $data['title'],
-                    'subtitle'         => $data['subtitle'] ?? null,
-                    'body'             => $data['body'] ?? null,
-                    'meta_title'       => $data['meta_title'] ?? null,
-                    'meta_description' => $data['meta_description'] ?? null,
-                ],
+            TranslationUpserter::upsert(
+                $post,
+                TranslationUpserter::fromRequest($data, 'translations', self::TRANSLATABLE_FIELDS),
+                self::TRANSLATABLE_FIELDS,
             );
 
-            return $post->fresh('esTranslation');
+            return $post->fresh('translations', 'esTranslation');
         });
     }
 

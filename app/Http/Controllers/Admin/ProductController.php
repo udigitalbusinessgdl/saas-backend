@@ -25,7 +25,7 @@ class ProductController extends Controller
         $typeFilter   = $request->query('type');
 
         $products = Product::withTrashed()
-            ->with('esTranslation', 'category.esTranslation', 'productType')
+            ->with('translations', 'esTranslation', 'category.esTranslation', 'productType')
             ->when($typeFilter, fn ($q, $slug) => $q->whereHas('productType', fn ($t) => $t->where('slug', $slug)))
             ->orderBy('sort_order')
             ->orderByDesc('created_at')
@@ -81,7 +81,7 @@ class ProductController extends Controller
     {
         $this->authorize('update', $product);
 
-        $product->load('esTranslation', 'category', 'productType');
+        $product->load('translations', 'esTranslation', 'category', 'productType');
 
         $categories = ProductCategory::with('esTranslation')
             ->whereNull('deleted_at')

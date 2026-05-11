@@ -18,7 +18,9 @@ class OrderConfirmationMail extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: "Confirmación de pedido {$this->order->order_number}",
+            subject: __('emails.order.confirmation.subject', [
+                'number' => $this->order->order_number,
+            ]),
         );
     }
 

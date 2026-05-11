@@ -47,7 +47,10 @@
                             <div class="flex items-center gap-2">
                                 @if($deleted)<span class="chip chip--deleted">Eliminada</span>@endif
                                 <div>
-                                    <p class="font-medium text-slate-900 {{ $deleted ? 'line-through' : '' }}">{{ $location->esTranslation?->name ?? '—' }}</p>
+                                    <div class="flex items-center gap-2">
+                                        <p class="font-medium text-slate-900 {{ $deleted ? 'line-through' : '' }}">{{ $location->esTranslation?->name ?? '—' }}</p>
+                                        <x-admin.translation-chip :model="$location" />
+                                    </div>
                                     <p class="text-xs text-slate-400 font-mono">{{ $location->slug }}</p>
                                 </div>
                             </div>

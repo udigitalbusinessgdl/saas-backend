@@ -19,7 +19,7 @@ class CollaboratorController extends Controller
         $this->authorize('viewAny', Collaborator::class);
 
         $collaborators = Collaborator::withTrashed()
-            ->with('esTranslation', 'photo')
+            ->with('translations', 'esTranslation', 'photo')
             ->orderBy('sort_order')
             ->orderByDesc('created_at')
             ->paginate(20);
@@ -47,7 +47,7 @@ class CollaboratorController extends Controller
     {
         $this->authorize('update', $collaborator);
 
-        $collaborator->load('esTranslation', 'photo');
+        $collaborator->load('translations', 'esTranslation', 'photo');
 
         return view('admin.collaborators.edit', compact('collaborator'));
     }

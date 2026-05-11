@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\Audit\AuditService;
 use App\Services\Media\MediaService;
 use App\Services\Pricing\PricingService;
+use App\Services\Translation\TranslationUpserter;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -25,8 +26,10 @@ class ProductService
     public function store(array $data, User $user, array $mediaFiles = []): Product
     {
         return DB::transaction(function () use ($data, $user, $mediaFiles): Product {
+            $primaryName = TranslationUpserter::primaryValue($data, 'name');
+
             $slug = $this->uniqueSlug(
-                $data['slug'] ?? Str::slug($data['name']),
+                $data['slug'] ?? Str::slug($primaryName ?? ''),
             );
 
             $product = Product::create([
@@ -41,11 +44,11 @@ class ProductService
                 'attributes'          => $data['attributes'] ?? null,
             ]);
 
-            $product->translations()->create([
-                'lang_code'   => 'es',
-                'name'        => $data['name'],
-                'description' => $data['description'] ?? null,
-            ]);
+            TranslationUpserter::upsert(
+                $product,
+                TranslationUpserter::fromRequest($data, 'translations', ['name', 'description']),
+                ['name', 'description'],
+            );
 
             // Si se proporcionó un precio inicial, registrarlo en el historial.
             if (isset($data['price']) && $data['price'] !== null && (float) $data['price'] > 0) {
@@ -75,7 +78,7 @@ class ProductService
                 $product->update(['image_path' => $firstUploadedPath]);
             }
 
-            return $product->load('esTranslation', 'category');
+            return $product->load('translations', 'esTranslation', 'category');
         });
     }
 
@@ -101,17 +104,16 @@ class ProductService
                 'attributes'          => array_key_exists('attributes', $data) ? $data['attributes'] : $product->attributes,
             ]);
 
-            $product->translations()->updateOrCreate(
-                ['lang_code' => 'es'],
-                [
-                    'name'        => $data['name'],
-                    'description' => $data['description'] ?? null,
-                ],
+            TranslationUpserter::upsert(
+                $product,
+                TranslationUpserter::fromRequest($data, 'translations', ['name', 'description']),
+                ['name', 'description'],
             );
 
-            return $product->fresh('esTranslation', 'category');
+            return $product->fresh('translations', 'esTranslation', 'category');
         });
     }
+
 
     public function publish(Product $product, ?User $user = null): void
     {

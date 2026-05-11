@@ -109,7 +109,7 @@ class PromotionCrudTest extends TestCase
         $this->actingAsTenant($admin)
              ->post(route('admin.promotions.store'), [])
              ->assertStatus(302)
-             ->assertSessionHasErrors('title');
+             ->assertSessionHasErrors('translations.es.title');
     }
 
     public function test_store_fails_with_invalid_window(): void

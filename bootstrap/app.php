@@ -23,6 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'tenant.belongs' => \App\Http\Middleware\EnsureUserBelongsToTenant::class,
             'super-admin'    => \App\Http\Middleware\RequireSuperAdmin::class,
             'module'         => \App\Http\Middleware\EnsureTenantHasModule::class,
+            'resolve.locale' => \App\Http\Middleware\ResolveLocale::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

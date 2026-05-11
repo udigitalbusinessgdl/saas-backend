@@ -2,12 +2,26 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Http\Requests\Concerns\NormalizesTranslationPayload;
 use App\Models\Promotion;
+use App\Services\Translation\TranslationRules;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class StorePromotionRequest extends FormRequest
 {
+    use NormalizesTranslationPayload;
+
+    protected function translatableFields(): array
+    {
+        return ['title', 'subtitle', 'description'];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $this->normalizeTranslationPayload();
+    }
+
     public function authorize(): bool
     {
         return $this->user()->can('create', Promotion::class);
@@ -16,9 +30,11 @@ class StorePromotionRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'title'        => ['required', 'string', 'max:200'],
-            'subtitle'     => ['nullable', 'string', 'max:300'],
-            'description'  => ['nullable', 'string', 'max:5000'],
+            ...TranslationRules::for([
+                'title'       => ['required', 'string', 'max:200'],
+                'subtitle'    => ['nullable', 'string', 'max:300'],
+                'description' => ['nullable', 'string', 'max:5000'],
+            ]),
 
             'slug'     => ['nullable', 'string', 'max:160', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/', 'unique:promotions,slug'],
             'priority' => ['nullable', 'integer', 'min:0', 'max:255'],
@@ -50,9 +66,11 @@ class StorePromotionRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'title'        => 'título',
-            'subtitle'     => 'subtítulo',
-            'description'  => 'descripción',
+            ...TranslationRules::attributesFor([
+                'title'       => 'título',
+                'subtitle'    => 'subtítulo',
+                'description' => 'descripción',
+            ]),
             'slug'         => 'slug',
             'priority'     => 'prioridad',
             'kind'         => 'tipo',

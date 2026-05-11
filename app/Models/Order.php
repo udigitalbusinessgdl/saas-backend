@@ -20,6 +20,7 @@ class Order extends Model
         'customer_email',
         'customer_name',
         'customer_phone',
+        'customer_locale',
         'location_id',
         'pickup_at',
         'status',

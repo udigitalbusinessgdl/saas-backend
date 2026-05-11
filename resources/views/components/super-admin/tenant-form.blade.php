@@ -18,6 +18,12 @@
         // Modelo B: un solo tipo activo por tenant. Single value.
         'lead_type_id'        => old('lead_type_id', $tenant?->leadTypes->first()?->id),
         'appointment_type_id' => old('appointment_type_id', $tenant?->appointmentTypes->first()?->id),
+        // i18n: tenant nuevo arranca mono-idioma con el default del sistema.
+        // Tenant existente preserva sus locales (incluye fallback en supportedLocalesList()).
+        'supported_locales' => $tenant
+            ? $tenant->supportedLocalesList()
+            : [\App\Support\Locale::default()],
+        'default_locale'    => $tenant?->default_locale ?? \App\Support\Locale::default(),
     ];
     $modulesCatalog = config('modules.modules', []);
     $groupsCatalog  = config('modules.groups', []);
@@ -252,6 +258,21 @@
         </select>
         @error('default_currency') <p class="form-error">{{ $message }}</p> @enderror
     </div>
+</div>
+
+{{-- ── Idiomas (i18n) ──────────────────────────────────────────────────────── --}}
+<div class="form-card-section">
+    <div>
+        <h3 class="form-card-section-title">Idiomas</h3>
+        <p class="form-card-section-subtitle">
+            Define qué idiomas puede ofrecer este tenant en su contenido y cuál es el primario.
+            El primario actúa como fallback cuando el contenido no está traducido al locale pedido.
+        </p>
+    </div>
+
+    <x-super-admin.locales-selector
+        :supported="$values['supported_locales']"
+        :default="$values['default_locale']" />
 </div>
 
 {{-- ── Módulos habilitados ─────────────────────────────────────────────────── --}}

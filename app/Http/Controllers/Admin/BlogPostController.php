@@ -19,7 +19,7 @@ class BlogPostController extends Controller
         $this->authorize('viewAny', BlogPost::class);
 
         $posts = BlogPost::withTrashed()
-            ->with('esTranslation')
+            ->with('translations', 'esTranslation')
             ->orderByDesc('published_at')
             ->orderByDesc('created_at')
             ->paginate(20);
@@ -47,7 +47,7 @@ class BlogPostController extends Controller
     {
         $this->authorize('update', $blogPost);
 
-        $blogPost->load('esTranslation', 'featuredMedia');
+        $blogPost->load('translations', 'esTranslation', 'featuredMedia');
 
         return view('admin.blog-posts.edit', ['post' => $blogPost]);
     }

@@ -2,8 +2,10 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Http\Requests\Concerns\NormalizesTranslationPayload;
 use App\Models\ProductType;
 use App\Services\Media\MediaConstraints;
+use App\Services\Translation\TranslationRules;
 use Closure;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -11,6 +13,13 @@ use Illuminate\Validation\Rule;
 
 class StoreProductRequest extends FormRequest
 {
+    use NormalizesTranslationPayload;
+
+    protected function translatableFields(): array
+    {
+        return ['name', 'description'];
+    }
+
     public function authorize(): bool
     {
         return $this->user()->can('create', \App\Models\Product::class);
@@ -26,6 +35,9 @@ class StoreProductRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
+        // Compat legacy: payload con `name`/`description` sueltos → `translations[primary][...]`.
+        $this->normalizeTranslationPayload();
+
         $type = $this->resolveType();
         if (! $type) {
             return;
@@ -61,8 +73,12 @@ class StoreProductRequest extends FormRequest
         $allowedCurrencies = config('currencies.supported', ['MXN']);
 
         $rules = [
-            'name'                => ['required', 'string', 'max:200'],
-            'description'         => ['nullable', 'string', 'max:5000'],
+            // Campos traducibles. Genera translations.{locale}.{name|description}
+            // con required degradado a nullable para locales no-primarios.
+            ...TranslationRules::for([
+                'name'        => ['required', 'string', 'max:200'],
+                'description' => ['nullable', 'string', 'max:5000'],
+            ]),
             'slug'                => ['nullable', 'string', 'max:160', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/'],
             'sku'                 => ['nullable', 'string', 'max:80'],
             // max coincide con la columna decimal(14,2) — soporta inmuebles
@@ -115,8 +131,10 @@ class StoreProductRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'name'                => 'nombre',
-            'description'         => 'descripción',
+            ...TranslationRules::attributesFor([
+                'name'        => 'nombre',
+                'description' => 'descripción',
+            ]),
             'slug'                => 'slug',
             'sku'                 => 'SKU',
             'price'               => 'precio',

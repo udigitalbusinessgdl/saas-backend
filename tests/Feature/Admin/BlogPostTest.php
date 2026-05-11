@@ -59,7 +59,7 @@ class BlogPostTest extends TestCase
 
         $this->actingAsTenant($admin)
              ->post(route('admin.blog-posts.store'), [])
-             ->assertSessionHasErrors('title');
+             ->assertSessionHasErrors('translations.es.title');
     }
 
     public function test_admin_can_update_blog_post(): void

@@ -11,7 +11,7 @@ class BlogPostController extends Controller
 {
     public function index(): JsonResponse
     {
-        $posts = BlogPost::with(['esTranslation', 'featuredMedia'])
+        $posts = BlogPost::with(['translations', 'featuredMedia'])
             ->where('status', ContentStatus::Published)
             ->whereNull('deleted_at')
             ->orderByDesc('published_at')
@@ -25,13 +25,14 @@ class BlogPostController extends Controller
                 'last_page'    => $posts->lastPage(),
                 'per_page'     => $posts->perPage(),
                 'total'        => $posts->total(),
+                'locale'       => app()->getLocale(),
             ],
         ]);
     }
 
     public function show(string $slug): JsonResponse
     {
-        $post = BlogPost::with(['esTranslation', 'featuredMedia'])
+        $post = BlogPost::with(['translations', 'featuredMedia'])
             ->where('status', ContentStatus::Published)
             ->whereNull('deleted_at')
             ->where('slug', $slug)
@@ -41,12 +42,15 @@ class BlogPostController extends Controller
             return response()->json(['message' => 'Entrada no encontrada.'], 404);
         }
 
-        return response()->json(['data' => $this->formatPost($post, summary: false)]);
+        return response()->json([
+            'data' => $this->formatPost($post, summary: false),
+            'meta' => ['locale' => app()->getLocale()],
+        ]);
     }
 
     private function formatPost(BlogPost $post, bool $summary): array
     {
-        $translation = $post->esTranslation;
+        $translation = $post->translation();
 
         $payload = [
             'id'             => $post->id,

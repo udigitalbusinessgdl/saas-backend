@@ -3,11 +3,11 @@
 ])
 
 @php
+    // body es lo único traducible (testimonio del cliente).
     $values = [
         'customer_name'   => old('customer_name',   $testimonial?->customer_name),
         'customer_title'  => old('customer_title',  $testimonial?->customer_title),
         'rating'          => old('rating',          $testimonial?->rating ?? 5),
-        'body'            => old('body',            $testimonial?->esTranslation?->body),
         'sort_order'      => old('sort_order',      $testimonial?->sort_order ?? 0),
         'avatar_media_id' => old('avatar_media_id', $testimonial?->avatar_media_id),
     ];
@@ -45,14 +45,10 @@
     @error('rating') <p class="form-error">{{ $message }}</p> @enderror
 </div>
 
-<div>
-    <label class="form-label">
-        Testimonio <span class="required-mark">*</span>
-    </label>
-    <textarea name="body" rows="5" required maxlength="2000" class="form-textarea"
-              placeholder="Las palabras del cliente sobre tu producto o servicio.">{{ $values['body'] }}</textarea>
-    @error('body') <p class="form-error">{{ $message }}</p> @enderror
-</div>
+{{-- Testimonio (traducible) --}}
+<x-admin.translatable-tabs :model="$testimonial" :fields="[
+    ['name' => 'body', 'label' => 'Testimonio', 'type' => 'textarea', 'rows' => 5, 'required' => true, 'maxlength' => 2000, 'placeholder' => 'Las palabras del cliente sobre tu producto o servicio.'],
+]" />
 
 @include('admin.partials._media-picker', [
     'name'    => 'avatar_media_id',

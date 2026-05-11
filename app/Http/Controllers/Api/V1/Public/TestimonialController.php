@@ -11,7 +11,7 @@ class TestimonialController extends Controller
 {
     public function index(): JsonResponse
     {
-        $testimonials = Testimonial::with(['esTranslation', 'avatar'])
+        $testimonials = Testimonial::with(['translations', 'avatar'])
             ->where('status', ContentStatus::Published)
             ->whereNull('deleted_at')
             ->orderBy('sort_order')
@@ -25,7 +25,7 @@ class TestimonialController extends Controller
                 'customer_name'  => $t->customer_name,
                 'customer_title' => $t->customer_title,
                 'rating'         => $t->rating,
-                'body'           => $t->esTranslation?->body,
+                'body'           => $t->translation()?->body,
                 'avatar'         => $t->avatar ? [
                     'url' => $t->avatar->publicUrl(),
                     'alt' => $t->avatar->alt_text,
@@ -33,6 +33,7 @@ class TestimonialController extends Controller
                 'sort_order'     => $t->sort_order,
                 'published_at'   => $t->published_at?->toIso8601String(),
             ])->values()->all(),
+            'meta' => ['locale' => app()->getLocale()],
         ]);
     }
 }

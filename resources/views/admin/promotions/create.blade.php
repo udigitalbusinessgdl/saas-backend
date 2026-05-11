@@ -20,32 +20,15 @@
 
         <div class="space-y-6">
 
-            {{-- Contenido (es) --}}
+            {{-- Contenido editorial (traducible) --}}
             <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-5">
                 <h2 class="text-sm font-semibold text-slate-700 uppercase tracking-wide">Contenido</h2>
 
-                @include('admin.partials._form-group', [
-                    'name'     => 'title',
-                    'label'    => 'Título',
-                    'value'    => old('title'),
-                    'required' => true,
-                    'placeholder' => 'Ej. Pastel de temporada',
-                ])
-
-                @include('admin.partials._form-group', [
-                    'name'        => 'subtitle',
-                    'label'       => 'Subtítulo',
-                    'value'       => old('subtitle'),
-                    'placeholder' => 'Ej. Descuento especial esta semana',
-                ])
-
-                @include('admin.partials._form-group', [
-                    'name'  => 'description',
-                    'label' => 'Descripción',
-                    'type'  => 'textarea',
-                    'value' => old('description'),
-                    'rows'  => 3,
-                ])
+                <x-admin.translatable-tabs :fields="[
+                    ['name' => 'title',       'label' => 'Título',      'required' => true, 'maxlength' => 200, 'placeholder' => 'Ej. Pastel de temporada'],
+                    ['name' => 'subtitle',    'label' => 'Subtítulo',   'maxlength' => 300, 'placeholder' => 'Ej. Descuento especial esta semana'],
+                    ['name' => 'description', 'label' => 'Descripción', 'type' => 'textarea', 'rows' => 3, 'maxlength' => 5000],
+                ]" />
             </div>
 
             {{-- Configuración --}}
@@ -176,13 +159,8 @@
 
         </div>
 
-        <p class="mt-5 text-xs text-slate-400 flex items-center gap-1">
-            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor"
-                 stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round"
-                      d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129"/>
-            </svg>
-            Contenido en español (es). Se guardará en borrador.
+        <p class="mt-5 text-xs text-slate-400">
+            Se guardará en borrador. Podrás publicar más tarde.
         </p>
 
         <div class="mt-6 flex items-center justify-between pt-5 border-t border-slate-200">

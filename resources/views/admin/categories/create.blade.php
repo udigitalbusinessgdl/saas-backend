@@ -21,21 +21,11 @@
 
             <div class="space-y-5">
 
-                @include('admin.partials._form-group', [
-                    'name'     => 'name',
-                    'label'    => 'Nombre',
-                    'value'    => old('name'),
-                    'required' => true,
-                    'placeholder' => 'Ej. Pasteles personalizados',
-                ])
-
-                @include('admin.partials._form-group', [
-                    'name'  => 'description',
-                    'label' => 'Descripción',
-                    'type'  => 'textarea',
-                    'value' => old('description'),
-                    'rows'  => 3,
-                ])
+                {{-- Contenido editorial (traducible) --}}
+                <x-admin.translatable-tabs :fields="[
+                    ['name' => 'name',        'label' => 'Nombre',      'required' => true, 'maxlength' => 160, 'placeholder' => 'Ej. Pasteles personalizados'],
+                    ['name' => 'description', 'label' => 'Descripción', 'type' => 'textarea', 'rows' => 3, 'maxlength' => 2000],
+                ]" />
 
                 <div class="grid grid-cols-2 gap-5">
                     @include('admin.partials._form-group', [
@@ -55,16 +45,6 @@
                 </div>
 
             </div>
-
-            {{-- Nota de idioma --}}
-            <p class="mt-5 text-xs text-slate-400 flex items-center gap-1">
-                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor"
-                     stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round"
-                          d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129"/>
-                </svg>
-                Los datos se guardan en español (es). Se pueden añadir más idiomas en el futuro.
-            </p>
 
             {{-- Botones --}}
             <div class="mt-6 flex items-center justify-between pt-5 border-t border-slate-100">

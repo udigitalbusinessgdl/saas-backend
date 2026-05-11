@@ -11,7 +11,7 @@ class CollaboratorController extends Controller
 {
     public function index(): JsonResponse
     {
-        $collaborators = Collaborator::with(['esTranslation', 'photo'])
+        $collaborators = Collaborator::with(['translations', 'photo'])
             ->where('status', ContentStatus::Published)
             ->whereNull('deleted_at')
             ->orderBy('sort_order')
@@ -21,12 +21,13 @@ class CollaboratorController extends Controller
 
         return response()->json([
             'data' => $collaborators->map(fn (Collaborator $c) => $this->format($c))->values()->all(),
+            'meta' => ['locale' => app()->getLocale()],
         ]);
     }
 
     public function show(string $slug): JsonResponse
     {
-        $collaborator = Collaborator::with(['esTranslation', 'photo'])
+        $collaborator = Collaborator::with(['translations', 'photo'])
             ->where('status', ContentStatus::Published)
             ->whereNull('deleted_at')
             ->where('slug', $slug)
@@ -36,7 +37,10 @@ class CollaboratorController extends Controller
             return response()->json(['message' => 'Colaborador no encontrado.'], 404);
         }
 
-        return response()->json(['data' => $this->format($collaborator)]);
+        return response()->json([
+            'data' => $this->format($collaborator),
+            'meta' => ['locale' => app()->getLocale()],
+        ]);
     }
 
     private function format(Collaborator $c): array
@@ -46,7 +50,7 @@ class CollaboratorController extends Controller
             'slug'         => $c->slug,
             'full_name'    => $c->full_name,
             'role_label'   => $c->role_label,
-            'bio'          => $c->esTranslation?->bio,
+            'bio'          => $c->translation()?->bio,
             'photo'        => $c->photo ? [
                 'url' => $c->photo->publicUrl(),
                 'alt' => $c->photo->alt_text,

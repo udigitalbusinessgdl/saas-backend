@@ -30,11 +30,11 @@ class ProductFactory extends Factory
         ];
     }
 
-    public function withTranslation(string $name = null): static
+    public function withTranslation(string $name = null, string $langCode = 'es'): static
     {
-        return $this->afterCreating(function (Product $product) use ($name): void {
+        return $this->afterCreating(function (Product $product) use ($name, $langCode): void {
             $product->translations()->create([
-                'lang_code'   => 'es',
+                'lang_code'   => $langCode,
                 'name'        => $name ?? fake()->words(3, true),
                 'description' => fake()->optional()->paragraph(),
             ]);

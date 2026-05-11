@@ -78,20 +78,11 @@
 
             <div class="space-y-5">
 
-                @include('admin.partials._form-group', [
-                    'name'     => 'name',
-                    'label'    => 'Nombre',
-                    'value'    => old('name', $category->esTranslation?->name),
-                    'required' => true,
-                ])
-
-                @include('admin.partials._form-group', [
-                    'name'  => 'description',
-                    'label' => 'Descripción',
-                    'type'  => 'textarea',
-                    'value' => old('description', $category->esTranslation?->description),
-                    'rows'  => 3,
-                ])
+                {{-- Contenido editorial (traducible) --}}
+                <x-admin.translatable-tabs :model="$category" :fields="[
+                    ['name' => 'name',        'label' => 'Nombre',      'required' => true, 'maxlength' => 160],
+                    ['name' => 'description', 'label' => 'Descripción', 'type' => 'textarea', 'rows' => 3, 'maxlength' => 2000],
+                ]" />
 
                 <div class="grid grid-cols-2 gap-5">
                     @include('admin.partials._form-group', [

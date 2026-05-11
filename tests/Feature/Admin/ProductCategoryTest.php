@@ -106,7 +106,7 @@ class ProductCategoryTest extends TestCase
         $this->actingAsTenant($admin)
              ->post(route('admin.categories.store'), [])
              ->assertStatus(302)
-             ->assertSessionHasErrors('name');
+             ->assertSessionHasErrors('translations.es.name');
     }
 
     public function test_store_fails_with_invalid_slug_format(): void
@@ -172,7 +172,7 @@ class ProductCategoryTest extends TestCase
 
         $this->actingAsTenant($admin)
              ->put(route('admin.categories.update', $category), ['name' => ''])
-             ->assertSessionHasErrors('name');
+             ->assertSessionHasErrors('translations.es.name');
     }
 
     // ─── Delete / Restore ─────────────────────────────────────────────────────

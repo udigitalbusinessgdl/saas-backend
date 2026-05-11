@@ -6,15 +6,19 @@ use App\Enums\ContentStatus;
 use App\Models\Location;
 use App\Models\User;
 use App\Services\Audit\AuditService;
+use App\Services\Translation\TranslationUpserter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class LocationService
 {
+    private const TRANSLATABLE_FIELDS = ['name', 'description', 'hours_text'];
+
     public function store(array $data, User $user): Location
     {
         return DB::transaction(function () use ($data, $user): Location {
-            $slug = $this->uniqueSlug($data['slug'] ?? Str::slug($data['name']));
+            $primaryName = TranslationUpserter::primaryValue($data, 'name');
+            $slug        = $this->uniqueSlug($data['slug'] ?? Str::slug($primaryName ?? ''));
 
             $location = Location::create([
                 'slug'         => $slug,
@@ -36,16 +40,15 @@ class LocationService
                 'updated_by'   => $user->id,
             ]);
 
-            $location->translations()->create([
-                'lang_code'   => 'es',
-                'name'        => $data['name'],
-                'description' => $data['description'] ?? null,
-                'hours_text'  => $data['hours_text'] ?? null,
-            ]);
+            TranslationUpserter::upsert(
+                $location,
+                TranslationUpserter::fromRequest($data, 'translations', self::TRANSLATABLE_FIELDS),
+                self::TRANSLATABLE_FIELDS,
+            );
 
             AuditService::log($location, 'created', $user);
 
-            return $location->load('esTranslation');
+            return $location->load('translations', 'esTranslation');
         });
     }
 
@@ -76,18 +79,15 @@ class LocationService
                 'updated_by'   => $user->id,
             ]);
 
-            $location->translations()->updateOrCreate(
-                ['lang_code' => 'es'],
-                [
-                    'name'        => $data['name'],
-                    'description' => $data['description'] ?? null,
-                    'hours_text'  => $data['hours_text'] ?? null,
-                ],
+            TranslationUpserter::upsert(
+                $location,
+                TranslationUpserter::fromRequest($data, 'translations', self::TRANSLATABLE_FIELDS),
+                self::TRANSLATABLE_FIELDS,
             );
 
             AuditService::log($location, 'updated', $user);
 
-            return $location->fresh('esTranslation');
+            return $location->fresh('translations', 'esTranslation');
         });
     }
 

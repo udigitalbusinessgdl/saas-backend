@@ -53,9 +53,12 @@
                                     <span class="chip chip--deleted">Eliminada</span>
                                 @endif
                                 <div>
-                                    <p class="font-medium text-slate-900 {{ $deleted ? 'line-through' : '' }}">
-                                        {{ $category->esTranslation?->name ?? '—' }}
-                                    </p>
+                                    <div class="flex items-center gap-2">
+                                        <p class="font-medium text-slate-900 {{ $deleted ? 'line-through' : '' }}">
+                                            {{ $category->esTranslation?->name ?? '—' }}
+                                        </p>
+                                        <x-admin.translation-chip :model="$category" />
+                                    </div>
                                     <p class="text-xs text-slate-400 font-mono">{{ $category->slug }}</p>
                                 </div>
                             </div>

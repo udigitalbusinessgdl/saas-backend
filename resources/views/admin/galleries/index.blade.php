@@ -49,6 +49,7 @@
                                 <span class="font-medium text-slate-900 {{ $deleted ? 'line-through' : '' }}">
                                     {{ $gallery->esTranslation?->name ?? '—' }}
                                 </span>
+                                <x-admin.translation-chip :model="$gallery" />
                             </div>
                         </td>
                         <td class="data-table-td text-xs text-slate-500 font-mono">{{ $gallery->slug }}</td>

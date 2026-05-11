@@ -28,6 +28,7 @@ class Lead extends Model
         'name',
         'email',
         'phone',
+        'customer_locale',
         'message',
         'attributes',
         'status',

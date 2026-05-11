@@ -20,9 +20,11 @@
             @method('PUT')
 
             <div class="space-y-5">
-                @include('admin.partials._form-group', ['name' => 'name', 'label' => 'Nombre (ES)', 'value' => old('name', $location->esTranslation?->name), 'required' => true])
-                @include('admin.partials._form-group', ['name' => 'description', 'label' => 'Descripción (ES)', 'type' => 'textarea', 'value' => old('description', $location->esTranslation?->description), 'rows' => 3])
-                @include('admin.partials._form-group', ['name' => 'hours_text', 'label' => 'Horario (ES)', 'type' => 'textarea', 'value' => old('hours_text', $location->esTranslation?->hours_text), 'rows' => 2])
+                <x-admin.translatable-tabs :model="$location" :fields="[
+                    ['name' => 'name',        'label' => 'Nombre',      'required' => true, 'maxlength' => 200],
+                    ['name' => 'description', 'label' => 'Descripción', 'type' => 'textarea', 'rows' => 3, 'maxlength' => 5000],
+                    ['name' => 'hours_text',  'label' => 'Horario',     'type' => 'textarea', 'rows' => 2, 'maxlength' => 1500],
+                ]" />
 
                 @include('admin.partials._form-group', ['name' => 'address', 'label' => 'Dirección', 'value' => old('address', $location->address), 'required' => true])
 

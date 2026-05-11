@@ -18,20 +18,10 @@
         <form method="POST" action="{{ route('admin.galleries.store') }}" novalidate>
             @csrf
             <div class="space-y-5">
-                @include('admin.partials._form-group', [
-                    'name'     => 'name',
-                    'label'    => 'Nombre (ES)',
-                    'value'    => old('name'),
-                    'required' => true,
-                ])
-
-                @include('admin.partials._form-group', [
-                    'name'  => 'description',
-                    'label' => 'Descripción (ES)',
-                    'type'  => 'textarea',
-                    'value' => old('description'),
-                    'rows'  => 3,
-                ])
+                <x-admin.translatable-tabs :fields="[
+                    ['name' => 'name',        'label' => 'Nombre',      'required' => true, 'maxlength' => 200],
+                    ['name' => 'description', 'label' => 'Descripción', 'type' => 'textarea', 'rows' => 3, 'maxlength' => 2000],
+                ]" />
 
                 <div class="grid grid-cols-2 gap-5">
                     @include('admin.partials._form-group', [

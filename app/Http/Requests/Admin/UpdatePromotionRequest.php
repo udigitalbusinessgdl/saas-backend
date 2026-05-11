@@ -2,12 +2,26 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Http\Requests\Concerns\NormalizesTranslationPayload;
 use App\Models\Promotion;
+use App\Services\Translation\TranslationRules;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class UpdatePromotionRequest extends FormRequest
 {
+    use NormalizesTranslationPayload;
+
+    protected function translatableFields(): array
+    {
+        return ['title', 'subtitle', 'description'];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $this->normalizeTranslationPayload();
+    }
+
     public function authorize(): bool
     {
         return $this->user()->can('update', $this->route('promotion'));
@@ -18,9 +32,11 @@ class UpdatePromotionRequest extends FormRequest
         $promotionId = $this->route('promotion')?->id;
 
         return [
-            'title'        => ['required', 'string', 'max:200'],
-            'subtitle'     => ['nullable', 'string', 'max:300'],
-            'description'  => ['nullable', 'string', 'max:5000'],
+            ...TranslationRules::for([
+                'title'       => ['required', 'string', 'max:200'],
+                'subtitle'    => ['nullable', 'string', 'max:300'],
+                'description' => ['nullable', 'string', 'max:5000'],
+            ]),
 
             'slug'     => [
                 'nullable', 'string', 'max:160',
@@ -56,9 +72,11 @@ class UpdatePromotionRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'title'        => 'título',
-            'subtitle'     => 'subtítulo',
-            'description'  => 'descripción',
+            ...TranslationRules::attributesFor([
+                'title'       => 'título',
+                'subtitle'    => 'subtítulo',
+                'description' => 'descripción',
+            ]),
             'slug'         => 'slug',
             'priority'     => 'prioridad',
             'kind'         => 'tipo',

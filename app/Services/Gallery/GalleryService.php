@@ -8,15 +8,19 @@ use App\Models\GalleryItem;
 use App\Models\MediaAsset;
 use App\Models\User;
 use App\Services\Audit\AuditService;
+use App\Services\Translation\TranslationUpserter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class GalleryService
 {
+    private const TRANSLATABLE_FIELDS = ['name', 'description'];
+
     public function store(array $data, ?User $user = null): Gallery
     {
         return DB::transaction(function () use ($data, $user): Gallery {
-            $slug = $this->uniqueSlug($data['slug'] ?? Str::slug($data['name']));
+            $primaryName = TranslationUpserter::primaryValue($data, 'name');
+            $slug        = $this->uniqueSlug($data['slug'] ?? Str::slug($primaryName ?? ''));
 
             $gallery = Gallery::create([
                 'slug'       => $slug,
@@ -26,13 +30,13 @@ class GalleryService
                 'updated_by' => $user?->id,
             ]);
 
-            $gallery->translations()->create([
-                'lang_code'   => 'es',
-                'name'        => $data['name'],
-                'description' => $data['description'] ?? null,
-            ]);
+            TranslationUpserter::upsert(
+                $gallery,
+                TranslationUpserter::fromRequest($data, 'translations', self::TRANSLATABLE_FIELDS),
+                self::TRANSLATABLE_FIELDS,
+            );
 
-            return $gallery->load('esTranslation');
+            return $gallery->load('translations', 'esTranslation');
         });
     }
 
@@ -50,12 +54,13 @@ class GalleryService
                 'updated_by' => $user?->id,
             ]);
 
-            $gallery->translations()->updateOrCreate(
-                ['lang_code' => 'es'],
-                ['name' => $data['name'], 'description' => $data['description'] ?? null],
+            TranslationUpserter::upsert(
+                $gallery,
+                TranslationUpserter::fromRequest($data, 'translations', self::TRANSLATABLE_FIELDS),
+                self::TRANSLATABLE_FIELDS,
             );
 
-            return $gallery->fresh('esTranslation');
+            return $gallery->fresh('translations', 'esTranslation');
         });
     }
 

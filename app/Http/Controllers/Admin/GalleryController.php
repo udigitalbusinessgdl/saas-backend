@@ -22,7 +22,7 @@ class GalleryController extends Controller
         $this->authorize('viewAny', Gallery::class);
 
         $galleries = Gallery::withTrashed()
-            ->with('esTranslation')
+            ->with('translations', 'esTranslation')
             ->orderBy('sort_order')
             ->orderByDesc('created_at')
             ->paginate(20);
@@ -50,7 +50,7 @@ class GalleryController extends Controller
     {
         $this->authorize('view', $gallery);
 
-        $gallery->load(['esTranslation', 'items.media']);
+        $gallery->load(['translations', 'esTranslation', 'items.media']);
 
         $availableMedia = MediaAsset::whereNull('deleted_at')
             ->orderByDesc('created_at')
@@ -63,7 +63,7 @@ class GalleryController extends Controller
     {
         $this->authorize('update', $gallery);
 
-        $gallery->load('esTranslation');
+        $gallery->load('translations', 'esTranslation');
 
         return view('admin.galleries.edit', compact('gallery'));
     }

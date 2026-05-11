@@ -6,17 +6,19 @@ use App\Enums\ContentStatus;
 use App\Models\Promotion;
 use App\Models\User;
 use App\Services\Audit\AuditService;
+use App\Services\Translation\TranslationUpserter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class PromotionService
 {
+    private const TRANSLATABLE_FIELDS = ['title', 'subtitle', 'description'];
+
     public function store(array $data, User $user): Promotion
     {
         return DB::transaction(function () use ($data, $user): Promotion {
-            $slug = $this->uniqueSlug(
-                $data['slug'] ?? Str::slug($data['title']),
-            );
+            $primaryTitle = TranslationUpserter::primaryValue($data, 'title');
+            $slug         = $this->uniqueSlug($data['slug'] ?? Str::slug($primaryTitle ?? ''));
 
             $promotion = Promotion::create([
                 'slug'         => $slug,
@@ -32,18 +34,17 @@ class PromotionService
                 'updated_by'   => $user->id,
             ]);
 
-            $promotion->translations()->create([
-                'lang_code'   => 'es',
-                'title'       => $data['title'],
-                'subtitle'    => $data['subtitle'] ?? null,
-                'description' => $data['description'] ?? null,
-            ]);
+            TranslationUpserter::upsert(
+                $promotion,
+                TranslationUpserter::fromRequest($data, 'translations', self::TRANSLATABLE_FIELDS),
+                self::TRANSLATABLE_FIELDS,
+            );
 
             $this->syncProducts($promotion, $data['product_ids'] ?? []);
 
             AuditService::log($promotion, 'created', $user);
 
-            return $promotion->load('esTranslation', 'media', 'products');
+            return $promotion->load('translations', 'esTranslation', 'media', 'products');
         });
     }
 
@@ -70,13 +71,10 @@ class PromotionService
                 'updated_by'   => $user->id,
             ]);
 
-            $promotion->translations()->updateOrCreate(
-                ['lang_code' => 'es'],
-                [
-                    'title'       => $data['title'],
-                    'subtitle'    => $data['subtitle'] ?? null,
-                    'description' => $data['description'] ?? null,
-                ],
+            TranslationUpserter::upsert(
+                $promotion,
+                TranslationUpserter::fromRequest($data, 'translations', self::TRANSLATABLE_FIELDS),
+                self::TRANSLATABLE_FIELDS,
             );
 
             if (array_key_exists('product_ids', $data)) {
@@ -85,7 +83,7 @@ class PromotionService
 
             AuditService::log($promotion, 'updated', $user);
 
-            return $promotion->fresh('esTranslation', 'media', 'products');
+            return $promotion->fresh('translations', 'esTranslation', 'media', 'products');
         });
     }
 

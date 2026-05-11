@@ -22,20 +22,10 @@
             @method('PUT')
 
             <div class="space-y-5">
-                @include('admin.partials._form-group', [
-                    'name'     => 'name',
-                    'label'    => 'Nombre (ES)',
-                    'value'    => old('name', $gallery->esTranslation?->name),
-                    'required' => true,
-                ])
-
-                @include('admin.partials._form-group', [
-                    'name'  => 'description',
-                    'label' => 'Descripción (ES)',
-                    'type'  => 'textarea',
-                    'value' => old('description', $gallery->esTranslation?->description),
-                    'rows'  => 3,
-                ])
+                <x-admin.translatable-tabs :model="$gallery" :fields="[
+                    ['name' => 'name',        'label' => 'Nombre',      'required' => true, 'maxlength' => 200],
+                    ['name' => 'description', 'label' => 'Descripción', 'type' => 'textarea', 'rows' => 3, 'maxlength' => 2000],
+                ]" />
 
                 <div class="grid grid-cols-2 gap-5">
                     @include('admin.partials._form-group', [

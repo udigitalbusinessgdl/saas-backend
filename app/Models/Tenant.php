@@ -22,13 +22,16 @@ class Tenant extends Model
         'settings',
         'enabled_modules',
         'default_currency',
+        'supported_locales',
+        'default_locale',
     ];
 
     protected function casts(): array
     {
         return [
-            'settings'        => 'array',
-            'enabled_modules' => 'array',
+            'settings'          => 'array',
+            'enabled_modules'   => 'array',
+            'supported_locales' => 'array',
         ];
     }
 
@@ -98,6 +101,43 @@ class Tenant extends Model
     public function activeAppointmentType(): ?AppointmentType
     {
         return $this->appointmentTypes()->first();
+    }
+
+    // ─── Locale helpers ───────────────────────────────────────────────────────
+
+    /**
+     * ¿El tenant soporta este locale? Si `supported_locales` es null (legacy
+     * o backfill no corrido), asume sólo el primario.
+     */
+    public function supportsLocale(string $code): bool
+    {
+        $list = $this->supported_locales ?? [$this->default_locale ?? 'es'];
+
+        return in_array($code, $list, true);
+    }
+
+    /**
+     * Lista de locales soportados por el tenant. Garantiza que el
+     * `default_locale` siempre está incluido (defensa contra config corrupta).
+     *
+     * @return array<int, string>
+     */
+    public function supportedLocalesList(): array
+    {
+        $primary = $this->default_locale ?: 'es';
+        $list    = $this->supported_locales ?? [$primary];
+
+        if (! in_array($primary, $list, true)) {
+            $list[] = $primary;
+        }
+
+        return array_values($list);
+    }
+
+    /** ¿El tenant es bilingüe / multilingüe? Si sólo tiene 1 locale, mostrar UI legacy mono-idioma. */
+    public function isMultilingual(): bool
+    {
+        return count($this->supportedLocalesList()) > 1;
     }
 
     // ─── Status helpers ───────────────────────────────────────────────────────

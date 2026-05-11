@@ -6,11 +6,14 @@ use App\Enums\ContentStatus;
 use App\Models\Collaborator;
 use App\Models\User;
 use App\Services\Audit\AuditService;
+use App\Services\Translation\TranslationUpserter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class CollaboratorService
 {
+    private const TRANSLATABLE_FIELDS = ['bio'];
+
     public function store(array $data, ?User $user = null): Collaborator
     {
         return DB::transaction(function () use ($data, $user): Collaborator {
@@ -30,12 +33,13 @@ class CollaboratorService
                 'updated_by'     => $user?->id,
             ]);
 
-            $collaborator->translations()->create([
-                'lang_code' => 'es',
-                'bio'       => $data['bio'] ?? null,
-            ]);
+            TranslationUpserter::upsert(
+                $collaborator,
+                TranslationUpserter::fromRequest($data, 'translations', self::TRANSLATABLE_FIELDS),
+                self::TRANSLATABLE_FIELDS,
+            );
 
-            return $collaborator->load('esTranslation');
+            return $collaborator->load('translations', 'esTranslation');
         });
     }
 
@@ -61,12 +65,13 @@ class CollaboratorService
                 'updated_by'     => $user?->id,
             ]);
 
-            $collaborator->translations()->updateOrCreate(
-                ['lang_code' => 'es'],
-                ['bio' => $data['bio'] ?? null],
+            TranslationUpserter::upsert(
+                $collaborator,
+                TranslationUpserter::fromRequest($data, 'translations', self::TRANSLATABLE_FIELDS),
+                self::TRANSLATABLE_FIELDS,
             );
 
-            return $collaborator->fresh('esTranslation');
+            return $collaborator->fresh('translations', 'esTranslation');
         });
     }
 

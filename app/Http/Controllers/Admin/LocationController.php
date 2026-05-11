@@ -19,7 +19,7 @@ class LocationController extends Controller
         $this->authorize('viewAny', Location::class);
 
         $locations = Location::withTrashed()
-            ->with('esTranslation')
+            ->with('translations', 'esTranslation')
             ->orderBy('sort_order')
             ->orderByDesc('created_at')
             ->paginate(20);
@@ -48,7 +48,7 @@ class LocationController extends Controller
     {
         $this->authorize('update', $location);
 
-        $location->load('esTranslation');
+        $location->load('translations', 'esTranslation');
 
         return view('admin.locations.edit', compact('location'));
     }

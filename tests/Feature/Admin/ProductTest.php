@@ -83,7 +83,7 @@ class ProductTest extends TestCase
         $this->actingAsTenant($this->admin())
              ->post(route('admin.products.store'), [])
              ->assertStatus(302)
-             ->assertSessionHasErrors('name');
+             ->assertSessionHasErrors('translations.es.name');
     }
 
     public function test_store_fails_with_invalid_price(): void
@@ -169,7 +169,7 @@ class ProductTest extends TestCase
 
         $this->actingAsTenant($this->admin())
              ->put(route('admin.products.update', $product), ['name' => ''])
-             ->assertSessionHasErrors('name');
+             ->assertSessionHasErrors('translations.es.name');
     }
 
     public function test_admin_can_soft_delete_product(): void

@@ -21,7 +21,7 @@ class PromotionController extends Controller
         $this->authorize('viewAny', Promotion::class);
 
         $promotions = Promotion::withTrashed()
-            ->with('esTranslation', 'media')
+            ->with('translations', 'esTranslation', 'media')
             ->orderByDesc('priority')
             ->orderByDesc('start_at')
             ->orderByDesc('created_at')
@@ -38,7 +38,7 @@ class PromotionController extends Controller
             ->orderByDesc('created_at')
             ->get();
 
-        $products = Product::with('esTranslation')
+        $products = Product::with('translations', 'esTranslation')
             ->whereNull('deleted_at')
             ->orderBy('id')
             ->get();
@@ -59,7 +59,7 @@ class PromotionController extends Controller
     {
         $this->authorize('view', $promotion);
 
-        $promotion->load('esTranslation', 'media', 'products.esTranslation', 'createdBy');
+        $promotion->load('translations', 'esTranslation', 'media', 'products.esTranslation', 'createdBy');
 
         $auditLogs = \Illuminate\Support\Facades\DB::table('audit_logs')
             ->where('auditable_type', Promotion::class)
@@ -75,13 +75,13 @@ class PromotionController extends Controller
     {
         $this->authorize('update', $promotion);
 
-        $promotion->load('esTranslation', 'media', 'products');
+        $promotion->load('translations', 'esTranslation', 'media', 'products');
 
         $mediaAssets = MediaAsset::whereNull('deleted_at')
             ->orderByDesc('created_at')
             ->get();
 
-        $products = Product::with('esTranslation')
+        $products = Product::with('translations', 'esTranslation')
             ->whereNull('deleted_at')
             ->orderBy('id')
             ->get();

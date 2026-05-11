@@ -75,13 +75,12 @@
 
                 <div class="space-y-5">
 
-                    {{-- Nombre --}}
-                    @include('admin.partials._form-group', [
-                        'name'     => 'name',
-                        'label'    => 'Nombre',
-                        'value'    => old('name'),
-                        'required' => true,
-                    ])
+                    {{-- Contenido editorial (traducible). En tenants mono-idioma
+                         se renderiza sin tabs; en bilingües, con tabs por locale. --}}
+                    <x-admin.translatable-tabs :fields="[
+                        ['name' => 'name',        'label' => 'Nombre',      'required' => true, 'maxlength' => 200],
+                        ['name' => 'description', 'label' => 'Descripción', 'type' => 'textarea', 'rows' => 4, 'maxlength' => 5000],
+                    ]" />
 
                     {{-- Categoría --}}
                     <div>
@@ -105,15 +104,6 @@
                             <p class="mt-1.5 text-xs text-red-600">{{ $message }}</p>
                         @enderror
                     </div>
-
-                    {{-- Descripción --}}
-                    @include('admin.partials._form-group', [
-                        'name'  => 'description',
-                        'label' => 'Descripción',
-                        'type'  => 'textarea',
-                        'value' => old('description'),
-                        'rows'  => 4,
-                    ])
 
                     {{-- Atributos específicos del tipo (renderizado dinámico) --}}
                     @if(! empty($type->attributes_schema))

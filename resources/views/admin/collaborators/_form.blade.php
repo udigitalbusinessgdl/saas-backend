@@ -3,10 +3,10 @@
 ])
 
 @php
+    // Bio se traduce; el resto son datos del colaborador (no editorial).
     $values = [
         'full_name'      => old('full_name',      $collaborator?->full_name),
         'role_label'     => old('role_label',     $collaborator?->role_label),
-        'bio'            => old('bio',            $collaborator?->esTranslation?->bio),
         'slug'           => old('slug',           $collaborator?->slug),
         'email'          => old('email',          $collaborator?->email),
         'phone'          => old('phone',          $collaborator?->phone),
@@ -36,12 +36,10 @@
     </div>
 </div>
 
-<div>
-    <label class="form-label">Biografía</label>
-    <textarea name="bio" rows="4" maxlength="2000" class="form-textarea"
-              placeholder="Una breve descripción del colaborador.">{{ $values['bio'] }}</textarea>
-    @error('bio') <p class="form-error">{{ $message }}</p> @enderror
-</div>
+{{-- Biografía (traducible) --}}
+<x-admin.translatable-tabs :model="$collaborator" :fields="[
+    ['name' => 'bio', 'label' => 'Biografía', 'type' => 'textarea', 'rows' => 4, 'maxlength' => 2000, 'placeholder' => 'Una breve descripción del colaborador.'],
+]" />
 
 @include('admin.partials._media-picker', [
     'name'    => 'photo_media_id',

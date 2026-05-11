@@ -19,7 +19,7 @@ class ProductCategoryController extends Controller
         $this->authorize('viewAny', ProductCategory::class);
 
         $categories = ProductCategory::withTrashed()
-            ->with('esTranslation')
+            ->with('translations', 'esTranslation')
             ->withCount('products')
             ->orderBy('sort_order')
             ->orderByDesc('created_at')
@@ -48,7 +48,7 @@ class ProductCategoryController extends Controller
     {
         $this->authorize('update', $category);
 
-        $category->load('esTranslation');
+        $category->load('translations', 'esTranslation');
 
         return view('admin.categories.edit', compact('category'));
     }

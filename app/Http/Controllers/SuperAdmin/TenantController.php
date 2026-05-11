@@ -74,13 +74,15 @@ class TenantController extends Controller
         // rollback que borre la cuenta — flagear errores no críticos al user.
         $result = DB::transaction(function () use ($data, $adminPassword, $request) {
             $tenant = Tenant::create([
-                'slug'             => $data['slug'],
-                'name'             => $data['name'],
-                'status'           => $data['status'],
-                'primary_color'    => $data['primary_color'],
-                'accent_color'     => $data['accent_color'],
-                'default_currency' => $data['default_currency'] ?? config('currencies.default', 'MXN'),
-                'enabled_modules'  => $this->sanitizedModules($data['enabled_modules'] ?? []),
+                'slug'              => $data['slug'],
+                'name'              => $data['name'],
+                'status'            => $data['status'],
+                'primary_color'     => $data['primary_color'],
+                'accent_color'      => $data['accent_color'],
+                'default_currency'  => $data['default_currency'] ?? config('currencies.default', 'MXN'),
+                'enabled_modules'   => $this->sanitizedModules($data['enabled_modules'] ?? []),
+                'supported_locales' => $data['supported_locales'],
+                'default_locale'    => $data['default_locale'],
             ]);
 
             // Sincroniza tipos de producto asignados al tenant (vía pivote).
@@ -182,14 +184,19 @@ class TenantController extends Controller
         }
 
         // Campos básicos (sin logo_url; el branding service lo persiste).
+        // Nota i18n: quitar un locale de supported_locales NO borra las
+        // traducciones de esa entidad — quedan en DB inactivas y reaparecen
+        // si se reactiva el locale (decisión soft documentada en ADR 0017).
         $tenant->update([
-            'slug'             => $data['slug'],
-            'name'             => $data['name'],
-            'status'           => $data['status'],
-            'primary_color'    => $data['primary_color'],
-            'accent_color'     => $data['accent_color'],
-            'default_currency' => $data['default_currency'] ?? $tenant->default_currency,
-            'enabled_modules'  => $this->sanitizedModules($data['enabled_modules'] ?? []),
+            'slug'              => $data['slug'],
+            'name'              => $data['name'],
+            'status'            => $data['status'],
+            'primary_color'     => $data['primary_color'],
+            'accent_color'      => $data['accent_color'],
+            'default_currency'  => $data['default_currency'] ?? $tenant->default_currency,
+            'enabled_modules'   => $this->sanitizedModules($data['enabled_modules'] ?? []),
+            'supported_locales' => $data['supported_locales'],
+            'default_locale'    => $data['default_locale'],
         ]);
 
         // Sincroniza tipos asignados después de validar bloqueo.

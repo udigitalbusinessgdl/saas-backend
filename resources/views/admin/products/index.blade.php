@@ -70,9 +70,12 @@
                                     <span class="chip chip--deleted">Eliminado</span>
                                 @endif
                                 <div>
-                                    <p class="font-medium text-slate-900 {{ $deleted ? 'line-through' : '' }}">
-                                        {{ $product->esTranslation?->name ?? '—' }}
-                                    </p>
+                                    <div class="flex items-center gap-2">
+                                        <p class="font-medium text-slate-900 {{ $deleted ? 'line-through' : '' }}">
+                                            {{ $product->esTranslation?->name ?? '—' }}
+                                        </p>
+                                        <x-admin.translation-chip :model="$product" />
+                                    </div>
                                     <p class="text-xs text-slate-400 font-mono">{{ $product->slug }}</p>
                                 </div>
                             </div>

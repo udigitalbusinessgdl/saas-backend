@@ -120,7 +120,8 @@ class OrderService
         $this->safeSend($order, fn () => $this->mailer->send(
             $order->tenant,
             $order->customer_email,
-            new OrderConfirmationMail($order->fresh('items.product', 'location'))
+            (new OrderConfirmationMail($order->fresh('items.product', 'location')))
+                ->locale($this->emailLocale($order))
         ));
     }
 
@@ -160,9 +161,21 @@ class OrderService
             $this->safeSend($order, fn () => $this->mailer->send(
                 $order->tenant,
                 $order->customer_email,
-                new OrderReadyForPickupMail($order->fresh('items.product', 'location'))
+                (new OrderReadyForPickupMail($order->fresh('items.product', 'location')))
+                    ->locale($this->emailLocale($order))
             ));
         }
+    }
+
+    /**
+     * Locale para el email transaccional al cliente final.
+     * Prioridad: customer_locale del order > default_locale del tenant > 'es'.
+     */
+    private function emailLocale(Order $order): string
+    {
+        return $order->customer_locale
+            ?: $order->tenant->default_locale
+            ?: 'es';
     }
 
     /**

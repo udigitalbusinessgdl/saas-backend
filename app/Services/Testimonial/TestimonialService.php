@@ -6,10 +6,13 @@ use App\Enums\ContentStatus;
 use App\Models\Testimonial;
 use App\Models\User;
 use App\Services\Audit\AuditService;
+use App\Services\Translation\TranslationUpserter;
 use Illuminate\Support\Facades\DB;
 
 class TestimonialService
 {
+    private const TRANSLATABLE_FIELDS = ['body'];
+
     public function store(array $data, ?User $user = null): Testimonial
     {
         return DB::transaction(function () use ($data, $user): Testimonial {
@@ -24,12 +27,13 @@ class TestimonialService
                 'updated_by'      => $user?->id,
             ]);
 
-            $testimonial->translations()->create([
-                'lang_code' => 'es',
-                'body'      => $data['body'],
-            ]);
+            TranslationUpserter::upsert(
+                $testimonial,
+                TranslationUpserter::fromRequest($data, 'translations', self::TRANSLATABLE_FIELDS),
+                self::TRANSLATABLE_FIELDS,
+            );
 
-            return $testimonial->load('esTranslation');
+            return $testimonial->load('translations', 'esTranslation');
         });
     }
 
@@ -47,12 +51,13 @@ class TestimonialService
                 'updated_by'      => $user?->id,
             ]);
 
-            $testimonial->translations()->updateOrCreate(
-                ['lang_code' => 'es'],
-                ['body' => $data['body']],
+            TranslationUpserter::upsert(
+                $testimonial,
+                TranslationUpserter::fromRequest($data, 'translations', self::TRANSLATABLE_FIELDS),
+                self::TRANSLATABLE_FIELDS,
             );
 
-            return $testimonial->fresh('esTranslation');
+            return $testimonial->fresh('translations', 'esTranslation');
         });
     }
 

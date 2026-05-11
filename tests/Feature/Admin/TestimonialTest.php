@@ -63,7 +63,7 @@ class TestimonialTest extends TestCase
 
         $this->actingAsTenant($admin)
              ->post(route('admin.testimonials.store'), [])
-             ->assertSessionHasErrors(['customer_name', 'body']);
+             ->assertSessionHasErrors(['customer_name', 'translations.es.body']);
     }
 
     public function test_rating_must_be_between_1_and_5(): void

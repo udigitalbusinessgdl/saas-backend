@@ -24,7 +24,7 @@ use Illuminate\Support\Facades\Route;
 // módulo deshabilitado en el admin, el endpoint público también responde 404.
 // Esto evita inconsistencias del tipo "admin no ve pedidos pero la página
 // cliente sigue tomando pedidos".
-Route::prefix('v1')->name('api.v1.')->middleware(['throttle:60,1', 'tenant.header'])->group(function () {
+Route::prefix('v1')->name('api.v1.')->middleware(['throttle:60,1', 'tenant.header', 'resolve.locale'])->group(function () {
 
     Route::middleware('module:products')->group(function () {
         Route::get('products',        [ProductController::class, 'index'])->name('products.index');

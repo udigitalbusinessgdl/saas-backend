@@ -27,6 +27,7 @@ class Appointment extends Model
         'name',
         'email',
         'phone',
+        'customer_locale',
         'topic',
         'attributes',
         'requested_at',

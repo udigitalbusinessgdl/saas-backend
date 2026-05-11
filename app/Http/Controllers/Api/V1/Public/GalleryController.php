@@ -12,7 +12,7 @@ class GalleryController extends Controller
 {
     public function index(): JsonResponse
     {
-        $galleries = Gallery::with(['esTranslation', 'items.media'])
+        $galleries = Gallery::with(['translations', 'items.media'])
             ->where('status', ContentStatus::Published)
             ->whereNull('deleted_at')
             ->orderBy('sort_order')
@@ -21,12 +21,13 @@ class GalleryController extends Controller
 
         return response()->json([
             'data' => $galleries->map(fn (Gallery $g) => $this->formatGallery($g)),
+            'meta' => ['locale' => app()->getLocale()],
         ]);
     }
 
     public function show(string $slug): JsonResponse
     {
-        $gallery = Gallery::with(['esTranslation', 'items.media'])
+        $gallery = Gallery::with(['translations', 'items.media'])
             ->where('status', ContentStatus::Published)
             ->whereNull('deleted_at')
             ->where('slug', $slug)
@@ -36,18 +37,23 @@ class GalleryController extends Controller
             return response()->json(['message' => 'Galería no encontrada.'], 404);
         }
 
-        return response()->json(['data' => $this->formatGallery($gallery)]);
+        return response()->json([
+            'data' => $this->formatGallery($gallery),
+            'meta' => ['locale' => app()->getLocale()],
+        ]);
     }
 
     // ─── Private helpers ──────────────────────────────────────────────────────
 
     private function formatGallery(Gallery $gallery): array
     {
+        $t = $gallery->translation();
+
         return [
             'id'          => $gallery->id,
             'slug'        => $gallery->slug,
-            'name'        => $gallery->esTranslation?->name,
-            'description' => $gallery->esTranslation?->description,
+            'name'        => $t?->name,
+            'description' => $t?->description,
             'sort_order'  => $gallery->sort_order,
             'published_at'=> $gallery->published_at?->toIso8601String(),
             'items'       => $gallery->items->map(fn (GalleryItem $item) => $this->formatItem($item))->values()->all(),

@@ -6,17 +6,19 @@ use App\Enums\ContentStatus;
 use App\Models\ProductCategory;
 use App\Models\User;
 use App\Services\Audit\AuditService;
+use App\Services\Translation\TranslationUpserter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class CategoryService
 {
+    private const TRANSLATABLE_FIELDS = ['name', 'description'];
+
     public function store(array $data): ProductCategory
     {
         return DB::transaction(function () use ($data): ProductCategory {
-            $slug = $this->uniqueSlug(
-                $data['slug'] ?? Str::slug($data['name']),
-            );
+            $primaryName = TranslationUpserter::primaryValue($data, 'name');
+            $slug        = $this->uniqueSlug($data['slug'] ?? Str::slug($primaryName ?? ''));
 
             $category = ProductCategory::create([
                 'slug'       => $slug,
@@ -24,13 +26,13 @@ class CategoryService
                 'sort_order' => (int) ($data['sort_order'] ?? 0),
             ]);
 
-            $category->translations()->create([
-                'lang_code'   => 'es',
-                'name'        => $data['name'],
-                'description' => $data['description'] ?? null,
-            ]);
+            TranslationUpserter::upsert(
+                $category,
+                TranslationUpserter::fromRequest($data, 'translations', self::TRANSLATABLE_FIELDS),
+                self::TRANSLATABLE_FIELDS,
+            );
 
-            return $category->load('esTranslation');
+            return $category->load('translations', 'esTranslation');
         });
     }
 
@@ -48,12 +50,13 @@ class CategoryService
                 'sort_order' => (int) ($data['sort_order'] ?? $category->sort_order),
             ]);
 
-            $category->translations()->updateOrCreate(
-                ['lang_code' => 'es'],
-                ['name' => $data['name'], 'description' => $data['description'] ?? null],
+            TranslationUpserter::upsert(
+                $category,
+                TranslationUpserter::fromRequest($data, 'translations', self::TRANSLATABLE_FIELDS),
+                self::TRANSLATABLE_FIELDS,
             );
 
-            return $category->fresh('esTranslation');
+            return $category->fresh('translations', 'esTranslation');
         });
     }
 

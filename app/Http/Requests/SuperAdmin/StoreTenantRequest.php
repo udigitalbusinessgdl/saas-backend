@@ -3,6 +3,8 @@
 namespace App\Http\Requests\SuperAdmin;
 
 use App\Services\Tenant\TenantBrandingService;
+use App\Support\Locale;
+use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -13,10 +15,33 @@ class StoreTenantRequest extends FormRequest
         return $this->user()?->isSuperAdmin() ?? false;
     }
 
+    /**
+     * Si no llega `supported_locales` en el payload, asumir solo el primario
+     * (mono-idioma). Si no llega `default_locale`, usar el del sistema.
+     * Esto permite mantener formularios legacy y tests sin romper.
+     */
+    protected function prepareForValidation(): void
+    {
+        $defaults = [];
+
+        if (! $this->has('default_locale')) {
+            $defaults['default_locale'] = Locale::default();
+        }
+
+        if (! $this->has('supported_locales')) {
+            $defaults['supported_locales'] = [$this->input('default_locale', Locale::default())];
+        }
+
+        if (! empty($defaults)) {
+            $this->merge($defaults);
+        }
+    }
+
     public function rules(): array
     {
         $allowedModules    = array_keys(config('modules.modules', []));
         $allowedCurrencies = config('currencies.supported', ['MXN']);
+        $allowedLocales    = Locale::codes();
 
         return [
             // ── Tenant ────────────────────────────────────────────────────────
@@ -49,6 +74,14 @@ class StoreTenantRequest extends FormRequest
             'enabled_modules'   => ['nullable', 'array'],
             'enabled_modules.*' => ['string', Rule::in($allowedModules)],
 
+            // ── Idiomas (i18n) ────────────────────────────────────────────────
+            // `supported_locales`: subset del catálogo del sistema. Mínimo 1.
+            // `default_locale`: el primario (fallback API y locale del admin).
+            //   Validación cruzada en withValidator(): debe estar en supported_locales.
+            'supported_locales'   => ['required', 'array', 'min:1'],
+            'supported_locales.*' => ['string', Rule::in($allowedLocales)],
+            'default_locale'      => ['required', 'string', Rule::in($allowedLocales)],
+
             // ── Admin inicial (auto-creado al crear el tenant) ────────────────
             'admin_name'          => ['required', 'string', 'max:200'],
             'admin_email'         => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
@@ -63,6 +96,24 @@ class StoreTenantRequest extends FormRequest
         ];
     }
 
+    /**
+     * Validación cruzada: `default_locale` debe ser uno de los
+     * `supported_locales`. Si no lo es, no podríamos servir el fallback
+     * primario en la API ni el chrome admin coherente.
+     */
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $v): void {
+            $supported = $this->input('supported_locales', []);
+            $primary   = $this->input('default_locale');
+
+            if ($primary && is_array($supported) && ! in_array($primary, $supported, true)) {
+                $v->errors()->add('default_locale',
+                    'El idioma primario debe estar incluido en los idiomas soportados.');
+            }
+        });
+    }
+
     public function messages(): array
     {
         return [
@@ -72,6 +123,10 @@ class StoreTenantRequest extends FormRequest
             'logo_file.mimes'                 => 'El logo debe ser JPG, PNG, WebP o SVG.',
             'logo_file.max'                   => 'El logo excede el tamaño máximo de 2 MB.',
             'enabled_modules.*.in'            => 'Uno de los módulos seleccionados no existe.',
+            'supported_locales.required'      => 'Selecciona al menos un idioma soportado.',
+            'supported_locales.min'           => 'El tenant debe soportar al menos un idioma.',
+            'supported_locales.*.in'          => 'Uno de los idiomas seleccionados no es válido.',
+            'default_locale.in'               => 'El idioma primario seleccionado no es válido.',
             'admin_email.unique'              => 'Ya existe un usuario con ese email.',
             'admin_password.min'              => 'La password del admin debe tener al menos 8 caracteres.',
             'admin_password.confirmed'        => 'La confirmación de password del admin no coincide.',

@@ -29,30 +29,15 @@
 
         <div class="space-y-6">
 
-            {{-- Contenido (es) --}}
+            {{-- Contenido editorial (traducible) --}}
             <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-5">
                 <h2 class="text-sm font-semibold text-slate-700 uppercase tracking-wide">Contenido</h2>
 
-                @include('admin.partials._form-group', [
-                    'name'     => 'title',
-                    'label'    => 'Título',
-                    'value'    => old('title', $promotion->esTranslation?->title),
-                    'required' => true,
-                ])
-
-                @include('admin.partials._form-group', [
-                    'name'  => 'subtitle',
-                    'label' => 'Subtítulo',
-                    'value' => old('subtitle', $promotion->esTranslation?->subtitle),
-                ])
-
-                @include('admin.partials._form-group', [
-                    'name'  => 'description',
-                    'label' => 'Descripción',
-                    'type'  => 'textarea',
-                    'value' => old('description', $promotion->esTranslation?->description),
-                    'rows'  => 3,
-                ])
+                <x-admin.translatable-tabs :model="$promotion" :fields="[
+                    ['name' => 'title',       'label' => 'Título',      'required' => true, 'maxlength' => 200],
+                    ['name' => 'subtitle',    'label' => 'Subtítulo',   'maxlength' => 300],
+                    ['name' => 'description', 'label' => 'Descripción', 'type' => 'textarea', 'rows' => 3, 'maxlength' => 5000],
+                ]" />
             </div>
 
             {{-- Configuración --}}

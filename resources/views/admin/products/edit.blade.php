@@ -127,12 +127,11 @@
 
             <div class="space-y-5">
 
-                @include('admin.partials._form-group', [
-                    'name'     => 'name',
-                    'label'    => 'Nombre',
-                    'value'    => old('name', $product->esTranslation?->name),
-                    'required' => true,
-                ])
+                {{-- Contenido editorial (traducible). Tabs por locale en tenants bilingües. --}}
+                <x-admin.translatable-tabs :model="$product" :fields="[
+                    ['name' => 'name',        'label' => 'Nombre',      'required' => true, 'maxlength' => 200],
+                    ['name' => 'description', 'label' => 'Descripción', 'type' => 'textarea', 'rows' => 4, 'maxlength' => 5000],
+                ]" />
 
                 {{-- Categoría --}}
                 <div>
@@ -156,14 +155,6 @@
                         <p class="mt-1.5 text-xs text-red-600">{{ $message }}</p>
                     @enderror
                 </div>
-
-                @include('admin.partials._form-group', [
-                    'name'  => 'description',
-                    'label' => 'Descripción',
-                    'type'  => 'textarea',
-                    'value' => old('description', $product->esTranslation?->description),
-                    'rows'  => 4,
-                ])
 
                 {{-- Tipo del producto (read-only) + atributos dinámicos --}}
                 @if($type)

@@ -19,7 +19,7 @@ class TestimonialController extends Controller
         $this->authorize('viewAny', Testimonial::class);
 
         $testimonials = Testimonial::withTrashed()
-            ->with('esTranslation')
+            ->with('translations', 'esTranslation')
             ->orderBy('sort_order')
             ->orderByDesc('created_at')
             ->paginate(20);
@@ -47,7 +47,7 @@ class TestimonialController extends Controller
     {
         $this->authorize('update', $testimonial);
 
-        $testimonial->load('esTranslation', 'avatar');
+        $testimonial->load('translations', 'esTranslation', 'avatar');
 
         return view('admin.testimonials.edit', compact('testimonial'));
     }
