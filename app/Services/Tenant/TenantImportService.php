@@ -192,6 +192,8 @@ class TenantImportService
     {
         $existing = Tenant::withTrashed()->where('slug', $data['slug'])->first();
 
+        $localeFields = $this->resolveTenantLocaleFields($data);
+
         if ($existing !== null) {
             if ($existing->trashed()) {
                 $existing->restore();
@@ -199,13 +201,20 @@ class TenantImportService
             }
 
             $existing->update([
-                'name'             => $data['name'],
-                'status'           => $data['status'] ?? 'active',
-                'primary_color'    => $data['primary_color'] ?? $existing->primary_color,
-                'accent_color'     => $data['accent_color'] ?? $existing->accent_color,
-                'default_currency' => $data['default_currency'] ?? $existing->default_currency,
-                'settings'         => $data['settings'] ?? $existing->settings,
-                'enabled_modules'  => $this->sanitizeModules($data['enabled_modules'] ?? []),
+                'name'              => $data['name'],
+                'status'            => $data['status'] ?? 'active',
+                'primary_color'     => $data['primary_color'] ?? $existing->primary_color,
+                'accent_color'      => $data['accent_color'] ?? $existing->accent_color,
+                'default_currency'  => $data['default_currency'] ?? $existing->default_currency,
+                'settings'          => $data['settings'] ?? $existing->settings,
+                'enabled_modules'   => $this->sanitizeModules($data['enabled_modules'] ?? []),
+                // Si el payload trae locales, los aplica; si no, conserva los del tenant.
+                'supported_locales' => $localeFields['supported_locales']
+                    ?? $existing->supported_locales
+                    ?? ['es'],
+                'default_locale'    => $localeFields['default_locale']
+                    ?? $existing->default_locale
+                    ?? 'es',
             ]);
 
             return $existing;
@@ -222,14 +231,16 @@ class TenantImportService
         }
 
         $tenant = Tenant::create([
-            'slug'             => $data['slug'],
-            'name'             => $data['name'],
-            'status'           => $data['status'] ?? 'active',
-            'primary_color'    => $data['primary_color'] ?? '#111827',
-            'accent_color'     => $data['accent_color']  ?? '#f59e0b',
-            'default_currency' => $data['default_currency'] ?? config('currencies.default', 'MXN'),
-            'settings'         => $data['settings'] ?? null,
-            'enabled_modules'  => $this->sanitizeModules($data['enabled_modules'] ?? []),
+            'slug'              => $data['slug'],
+            'name'              => $data['name'],
+            'status'            => $data['status'] ?? 'active',
+            'primary_color'     => $data['primary_color'] ?? '#111827',
+            'accent_color'      => $data['accent_color']  ?? '#f59e0b',
+            'default_currency'  => $data['default_currency'] ?? config('currencies.default', 'MXN'),
+            'settings'          => $data['settings'] ?? null,
+            'enabled_modules'   => $this->sanitizeModules($data['enabled_modules'] ?? []),
+            'supported_locales' => $localeFields['supported_locales'] ?? ['es'],
+            'default_locale'    => $localeFields['default_locale']    ?? 'es',
         ]);
 
         $password = $newTenantOptions['admin_password'] ?? Str::random(16);
@@ -658,6 +669,46 @@ class TenantImportService
         $allowed = array_keys(config('modules.modules', []));
 
         return array_values(array_unique(array_intersect($slugs, $allowed)));
+    }
+
+    /**
+     * Extrae y sanea `supported_locales` y `default_locale` del payload del
+     * tenant. Filtra contra el catálogo del sistema (config/locales.php) —
+     * un payload malicioso o stale con locales no soportados no debe romper
+     * el import ni dejar al tenant configurado con locales que la API no sabe
+     * servir. Garantiza que default_locale siempre quede dentro de supported_locales.
+     *
+     * Devuelve solo las keys presentes en `$data`; el caller decide qué hacer
+     * cuando faltan (preservar valor del tenant existente, o aplicar default
+     * de creación).
+     *
+     * @return array{supported_locales?: list<string>, default_locale?: string}
+     */
+    private function resolveTenantLocaleFields(array $data): array
+    {
+        $allowedSystem = array_keys(config('locales.supported', []));
+        $out = [];
+
+        if (array_key_exists('supported_locales', $data) && is_array($data['supported_locales'])) {
+            $filtered = array_values(array_intersect($data['supported_locales'], $allowedSystem));
+            if (! empty($filtered)) {
+                $out['supported_locales'] = array_values(array_unique($filtered));
+            }
+        }
+
+        if (! empty($data['default_locale']) && in_array($data['default_locale'], $allowedSystem, true)) {
+            $out['default_locale'] = $data['default_locale'];
+        }
+
+        // Si tenemos ambos pero el primary no está en supported, lo agregamos.
+        if (isset($out['supported_locales'], $out['default_locale'])
+            && ! in_array($out['default_locale'], $out['supported_locales'], true)
+        ) {
+            $out['supported_locales'][] = $out['default_locale'];
+            $out['supported_locales']   = array_values(array_unique($out['supported_locales']));
+        }
+
+        return $out;
     }
 
     // ── Secciones de contenido portal (extensión v1.1) ────────────────────────

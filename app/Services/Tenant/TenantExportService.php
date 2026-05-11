@@ -77,15 +77,20 @@ class TenantExportService
     private function serializeTenant(Tenant $tenant): array
     {
         return [
-            'slug'             => $tenant->slug,
-            'name'             => $tenant->name,
-            'status'           => $tenant->status,
-            'primary_color'    => $tenant->primary_color,
-            'accent_color'     => $tenant->accent_color,
-            'default_currency' => $tenant->default_currency,
-            'logo_url'         => $tenant->logo_url,
-            'settings'         => $tenant->settings,
-            'enabled_modules'  => $tenant->enabled_modules ?? [],
+            'slug'              => $tenant->slug,
+            'name'              => $tenant->name,
+            'status'            => $tenant->status,
+            'primary_color'     => $tenant->primary_color,
+            'accent_color'      => $tenant->accent_color,
+            'default_currency'  => $tenant->default_currency,
+            'logo_url'          => $tenant->logo_url,
+            'settings'          => $tenant->settings,
+            'enabled_modules'   => $tenant->enabled_modules ?? [],
+            // i18n (ADR 0017). Campos opcionales en payloads v1: si el destino
+            // los recibe, configura el tenant bilingüe; si vienen ausentes,
+            // el importer asume ["es"] / "es" para compat con exports antiguos.
+            'supported_locales' => $tenant->supportedLocalesList(),
+            'default_locale'    => $tenant->default_locale ?: 'es',
         ];
     }
 
