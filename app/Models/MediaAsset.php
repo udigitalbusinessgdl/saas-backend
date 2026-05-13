@@ -42,6 +42,13 @@ class MediaAsset extends Model
 
     public function publicUrl(): string
     {
+        // disk='external': la imagen vive en un CDN/sitio de terceros y `path`
+        // es ya una URL absoluta. Útil para referenciar fotos del sitio anterior
+        // del cliente sin duplicar binarios. No se mezcla con uploads del tenant.
+        if ($this->disk === 'external' && (str_starts_with($this->path, 'http://') || str_starts_with($this->path, 'https://'))) {
+            return $this->path;
+        }
+
         if ($this->disk === 'r2') {
             $baseUrl = rtrim((string) config('filesystems.disks.r2.url'), '/');
             $publicPrefix = trim((string) config('filesystems.disks.r2.public_prefix', ''), '/');
