@@ -13,16 +13,33 @@ use RuntimeException;
 
 class MediaService
 {
+    public const DEFAULT_DISK = 'r2_root';
+
     /**
      * Sube un archivo al disco configurado y persiste sus metadatos.
      *
-     * @throws RuntimeException Si el archivo no puede escribirse en storage.
+     * Path: `tenants/{slug}/media/YYYY/MM/uuid.ext` en el disco `r2_root`
+     * (sin `R2_ROOT` prefijado). El slug se resuelve desde `tenant()` —
+     * que durante impersonación devuelve el tenant impersonado, no el
+     * super-admin (binding lo hace `IdentifyTenantFromSession`).
+     *
+     * @throws RuntimeException Si no hay tenant en contexto o el archivo
+     *                          no puede escribirse en storage.
      */
-    public function upload(UploadedFile $file, User $user, string $disk = 'r2'): MediaAsset
+    public function upload(UploadedFile $file, User $user, string $disk = self::DEFAULT_DISK): MediaAsset
     {
+        $tenant = app()->bound('tenant') ? app('tenant') : null;
+
+        if (! $tenant) {
+            throw new RuntimeException(
+                'No hay tenant en contexto. Un upload de media requiere tenant activo (super-admin debe impersonar antes de subir archivos).'
+            );
+        }
+
         $extension = $file->getClientOriginalExtension();
         $path      = sprintf(
-            'media/%s/%s/%s.%s',
+            'tenants/%s/media/%s/%s/%s.%s',
+            $tenant->slug,
             now()->format('Y'),
             now()->format('m'),
             Str::uuid(),
@@ -40,6 +57,7 @@ class MediaService
             Log::error('MediaService: fallo al subir archivo a storage', [
                 'disk'      => $disk,
                 'path'      => $path,
+                'tenant_id' => $tenant->id,
                 'user_id'   => $user->id,
                 'filename'  => $file->getClientOriginalName(),
                 'error'     => $e->getMessage(),

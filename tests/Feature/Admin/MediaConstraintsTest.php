@@ -18,7 +18,7 @@ class MediaConstraintsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Storage::fake('r2');
+        Storage::fake('r2_root');
     }
 
     private function actingAsTenant(User $user): self

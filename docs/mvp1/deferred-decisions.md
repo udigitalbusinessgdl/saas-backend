@@ -29,7 +29,7 @@ Identificados durante el análisis del 2026-04-25.
 | Tags / categorías de blog | No soportado | Si crece el catálogo de posts y se vuelve útil filtrar |
 | `_media-picker` con paginación / búsqueda | Lista los últimos 60 activos | Si la librería supera ~100 imágenes activas y se vuelve incómodo |
 | Custom domains por tenant (cliente apunta `pasteleriaamerica.mx` al backend) | Diferido. Todos usan subdominio del backend Udigital al inicio. | Cuando el primer cliente lo solicite explícitamente |
-| Migración R2 paths de `clients/pasteleria-america` a `tenants/{slug}` | Mantener path actual; tenants nuevos usan estructura nueva. Inconsistencia aceptada temporalmente. | Antes de tener >5 tenants — crear script de migración + comando artisan |
+| Migración de blobs R2 legacy de `clients/pasteleria-america/...` a `tenants/pasteleria-america/...` | Uploads nuevos ya usan `tenants/{slug}/media/...` (disco `r2_root`). Los assets viejos siguen vivos bajo `clients/pasteleria-america/` y `MediaAsset::publicUrl()` soporta ambos paths. | Cuando se quiera consolidar — comando artisan que mueva blobs en R2 y reescriba `MediaAsset.path` (disk `r2` → `r2_root`). No es urgente; los assets viejos no se rompen. |
 | Tabla `tenant_domains` activa | No se crea en MVP. | Cuando lleguen custom domains |
 | Selector de múltiples tenants para users regulares | No soportado. Un user = un tenant. | Si alguna agencia/cliente requiere gestión cross-tenant explícita |
 | Multi-idioma admin (más allá de español) | No planeado. | Si entra cliente con requirement |

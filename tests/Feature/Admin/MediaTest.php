@@ -17,7 +17,7 @@ class MediaTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Storage::fake('r2');
+        Storage::fake('r2_root');
     }
 
     private function actingAsTenant(User $user): self
@@ -81,10 +81,11 @@ class MediaTest extends TestCase
         $asset = MediaAsset::first();
         $this->assertNotNull($asset);
         $this->assertEquals('pastel.jpg', $asset->filename);
-        $this->assertEquals('r2', $asset->disk);
+        $this->assertEquals('r2_root', $asset->disk);
         $this->assertEquals($user->id, $asset->uploaded_by);
+        $this->assertStringStartsWith("tenants/{$this->tenant->slug}/media/", $asset->path);
 
-        Storage::disk('r2')->assertExists($asset->path);
+        Storage::disk('r2_root')->assertExists($asset->path);
     }
 
     public function test_upload_with_png(): void
@@ -223,7 +224,7 @@ class MediaTest extends TestCase
 
         $this->assertSoftDeleted('media_assets', ['id' => $asset->id]);
         // Soft delete preserva el archivo físico (ver MediaService::delete docblock).
-        Storage::disk('r2')->assertExists($asset->path);
+        Storage::disk('r2_root')->assertExists($asset->path);
     }
 
     public function test_cannot_delete_linked_asset(): void

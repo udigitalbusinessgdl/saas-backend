@@ -49,6 +49,19 @@ class MediaAsset extends Model
             return $this->path;
         }
 
+        // r2_root: uploads multi-tenant nuevos (path absoluto al bucket,
+        // ej. `tenants/{slug}/media/...`). R2_URL ya apunta al raíz del
+        // bucket público, así que no se antepone prefijo.
+        if ($this->disk === 'r2_root') {
+            $baseUrl = rtrim((string) config('filesystems.disks.r2_root.url'), '/');
+
+            return $baseUrl.'/'.ltrim($this->path, '/');
+        }
+
+        // r2: assets legacy del primer tenant (Pastelería América), guardados
+        // bajo el prefijo R2_ROOT (ej. `clients/pasteleria-america/`). Se
+        // mantiene este camino para no romper URLs ya emitidas; los uploads
+        // nuevos van por `r2_root`.
         if ($this->disk === 'r2') {
             $baseUrl = rtrim((string) config('filesystems.disks.r2.url'), '/');
             $publicPrefix = trim((string) config('filesystems.disks.r2.public_prefix', ''), '/');
