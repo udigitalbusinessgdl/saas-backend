@@ -35,6 +35,8 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+.ssh/
+/ssh/
 
 # Local auth-test artifacts (curl cookies, ad-hoc login dumps)
 cookies*.txt

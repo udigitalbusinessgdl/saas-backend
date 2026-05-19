@@ -23,8 +23,9 @@
             <li>Sube un JSON exportado desde la pantalla de tenants (botón <em>Exportar</em>).</li>
             <li>Si el tenant del JSON ya existe en este entorno, se <strong>actualiza</strong> su configuración (idempotente, no duplica).</li>
             <li>Si no existe, se crea un tenant nuevo. En ese caso, completa los datos del admin abajo.</li>
-            <li>El logo y la primera imagen de cada producto se descargan automáticamente. Las imágenes adicionales se reportan como pendientes para subida manual.</li>
+            <li>El logo, la primera imagen de cada producto y todas las imágenes de galerías/blog/colaboradores se descargan automáticamente. Las imágenes adicionales de producto se reportan como pendientes para subida manual.</li>
             <li>Las URLs del JSON deben ser alcanzables desde este entorno al momento del import (típicamente: ejecutar export e import en la misma sesión).</li>
+            <li>Un import "con productos y contenido" puede tardar varios minutos (descarga decenas de imágenes). No cierres la pestaña hasta que veas la pantalla de resultado.</li>
         </ul>
     </div>
 

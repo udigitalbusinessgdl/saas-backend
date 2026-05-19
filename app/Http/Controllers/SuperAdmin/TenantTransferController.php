@@ -30,9 +30,13 @@ class TenantTransferController extends Controller
 
     public function export(Request $request, Tenant $tenant): Response
     {
-        $includeProducts = $request->boolean('with_products');
+        // `with_products` (param público) ahora gobierna TODO el contenido
+        // pesado: productos + categorías + blog + galerías + testimonios +
+        // colaboradores. Sin la flag = export ligero de pura configuración.
+        // Mantengo el nombre del query param por compat con URLs ya creadas.
+        $includeContent = $request->boolean('with_products');
 
-        $payload = $this->exporter->export($tenant, $includeProducts);
+        $payload = $this->exporter->export($tenant, $includeContent);
         $json    = json_encode(
             $payload,
             JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES,
@@ -42,7 +46,7 @@ class TenantTransferController extends Controller
             'tenant-%s-%s%s.json',
             $tenant->slug,
             now()->format('Ymd-His'),
-            $includeProducts ? '-with-products' : '',
+            $includeContent ? '-with-content' : '',
         );
 
         return response($json, 200, [
@@ -58,6 +62,15 @@ class TenantTransferController extends Controller
 
     public function importStore(ImportTenantRequest $request): View|RedirectResponse
     {
+        // Un export "con contenido" puede traer 50+ URLs de imágenes a
+        // descargar (galería + blog + collaborator photos + 1ª de cada
+        // producto). Cada Http::get usa hasta 30s, con un reintento — fácil
+        // exceder el max_execution_time default (30s) de PHP en web.
+        // En CLI no aplica (artisan corre con timeout ilimitado), pero
+        // este controller atiende el upload desde super-admin.
+        @set_time_limit(0);
+        @ini_set('memory_limit', '512M');
+
         $contents = $request->file('payload')->get();
         $payload  = json_decode($contents, true);
 

@@ -19,6 +19,7 @@ Documentación específica del primer sprint del MVP SaaS multi-tenant.
 - [`tenant-identification.md`](./tenant-identification.md) — Contratos concretos: cómo se resuelve el tenant en admin (login-based), API pública (header), y super-admin (selector en sesión).
 - [`sprint-1-scope.md`](./sprint-1-scope.md) — Qué entra y qué NO entra al sprint 1. Lista de tareas, criterios de aceptación, deuda diferida.
 - [`deferred-decisions.md`](./deferred-decisions.md) — Decisiones que se difieren a sprints/fases posteriores y deben revisarse antes de cerrarlas.
+- [`deployment.md`](./deployment.md) — Guía operativa de despliegue a Hostinger Business con GitHub Actions. Prod en `main` → `app.udigitalbusiness.com`, staging en `development` → `hstgr.io`. Incluye `deploy.sh` y workflows YAML.
 
 ## Contexto rápido
 

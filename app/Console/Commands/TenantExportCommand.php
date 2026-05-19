@@ -9,8 +9,15 @@ use Illuminate\Console\Command;
 /**
  * Exporta la configuración de un tenant a un JSON portable v1.
  *
+ * Dos modos:
+ *   - Default: sólo configuración (tenant + tipos + settings + sucursales + locales).
+ *     JSON ligero, import sub-segundo, sin descarga de imágenes.
+ *   - `--with-products`: añade productos + categorías + blog + galerías +
+ *     testimonios + colaboradores. El import descarga las imágenes (puede tardar).
+ *
  * Casos de uso:
- *   - Mover config de staging a prod (flujo principal).
+ *   - Mover config de staging a prod (flujo principal, default).
+ *   - Clonar un tenant con contenido inicial sembrado (--with-products).
  *   - Snapshot reproducible para git/respaldo.
  *
  * Ejemplos:
@@ -22,7 +29,7 @@ class TenantExportCommand extends Command
 {
     protected $signature = 'tenant:export
         {slug : Slug del tenant a exportar}
-        {--with-products : Incluir productos, categorías y traducciones}
+        {--with-products : Incluir productos, categorías, blog, galerías, testimonios y colaboradores (con imágenes)}
         {--output= : Ruta absoluta donde escribir el JSON. Si se omite, sale a stdout.}';
 
     protected $description = 'Exporta la configuración de un tenant a JSON v1 (portable entre entornos).';
@@ -39,7 +46,7 @@ class TenantExportCommand extends Command
             return self::FAILURE;
         }
 
-        $payload = $exporter->export($tenant, $this->option('with-products'));
+        $payload = $exporter->export($tenant, (bool) $this->option('with-products'));
         $json    = json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
         if ($json === false) {

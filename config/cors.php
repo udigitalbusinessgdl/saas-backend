@@ -20,7 +20,7 @@ return [
     // El admin Blade opera en el mismo dominio/subdominio y no requiere CORS.
     'paths' => ['api/*'],
 
-    'allowed_methods' => ['GET', 'OPTIONS'],
+    'allowed_methods' => ['GET', 'POST', 'OPTIONS'],
 
     'allowed_origins' => $allowedOrigins,
 

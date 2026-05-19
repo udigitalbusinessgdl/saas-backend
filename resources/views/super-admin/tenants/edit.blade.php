@@ -55,18 +55,20 @@
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/>
                 </svg>
-                Exportar (con productos)
+                Exportar (con productos y contenido)
             </a>
 
             <p class="text-xs text-slate-500 pt-2 border-t border-slate-100">
-                <strong>Incluye:</strong> tenant + colores + logo (URL) + módulos +
-                tipos asignados (lead/cita/producto) + site settings + sucursales.
+                <strong>Solo configuración:</strong> tenant + colores + logo (URL) + módulos +
+                locales + tipos asignados (lead/cita/producto) + site settings + sucursales.
+                Import rápido, sin descargas de imágenes.
                 <br>
-                <strong>Productos (opcional):</strong> productos + categorías + traducciones +
-                primera imagen por producto. Las imágenes adicionales se reportan al importar.
+                <strong>Con productos y contenido:</strong> añade productos + categorías + blog +
+                galerías + testimonios + colaboradores (con traducciones e imágenes). El import
+                descargará las imágenes — puede tardar varios minutos.
                 <br>
-                <strong>NO incluye:</strong> usuarios, leads/citas reales, pedidos, blog,
-                testimonios, colaboradores, credenciales (SMTP/pago).
+                <strong>NO incluye nunca:</strong> usuarios, leads/citas reales, pedidos,
+                promociones, credenciales (SMTP/pago).
             </p>
         </div>
     </div>

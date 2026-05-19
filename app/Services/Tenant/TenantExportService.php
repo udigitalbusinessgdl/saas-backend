@@ -16,32 +16,40 @@ use App\Models\Testimonial;
  * Serializa la configuración de un tenant a un payload JSON portable
  * (`tenant-export v1`) para mover entre staging y prod.
  *
- * Qué incluye:
- *   - Tenant: slug, name, status, colores, currency, modules, logo_url, settings.
- *   - Tipos asignados (lead/appointment/product): copia completa del schema —
- *     en destino se hace `updateOrCreate` por slug en la tabla global y se
- *     re-sincroniza la asignación al tenant.
- *   - Site settings (por tenant).
- *   - Locations + traducciones.
- *   - Opcionalmente: productos + categorías + traducciones.
+ * Dos modos (controlados por `$includeContent`):
  *
- * Qué NO incluye (deliberado, fuera del scope MVP):
+ *   1. Config-only (default): tenant + tipos asignados + site settings +
+ *      sucursales + locales. Sin contenido, sin imágenes a descargar.
+ *      Ideal para mover configuración entre entornos sin tocar el contenido
+ *      del destino. JSON ligero (decenas de KB) y import sub-segundo.
+ *
+ *   2. Con contenido (`$includeContent = true`): añade productos +
+ *      categorías + blog + galerías + testimonios + colaboradores, todos
+ *      con sus traducciones. Las URLs de imagen viajan como strings — el
+ *      importer descarga lo descargable y reporta el resto en `missing_assets`.
+ *
+ * Qué NO incluye nunca (fuera de scope):
  *   - Datos transaccionales: leads, appointments, orders, audit logs.
  *   - Usuarios (el admin del tenant es destino-específico).
- *   - Blogs, testimonios, colaboradores, galleries, promotions.
+ *   - Promociones.
  *   - Credenciales (SMTP, payment) — son secretos por entorno.
  *
- * Estrategia de assets: el JSON solo guarda URLs públicas. El importer
- * descarga el logo y la primera imagen de cada producto; el resto se reporta
- * como `missing_assets` para subida manual posterior. Trade-off acordado:
- * 800 imágenes (100 productos × 8) son demasiadas para descarga automática
- * sin riesgo de timeouts/cuotas.
+ * Estrategia de assets en modo contenido: el JSON solo guarda URLs públicas.
+ * El importer descarga el logo y la primera imagen de cada producto; el resto
+ * se reporta como `missing_assets` para subida manual posterior. Trade-off
+ * acordado: 800 imágenes (100 productos × 8) son demasiadas para descarga
+ * automática sin riesgo de timeouts/cuotas.
  */
 class TenantExportService
 {
     public const SCHEMA_VERSION = 1;
 
-    public function export(Tenant $tenant, bool $includeProducts = false): array
+    /**
+     * @param  bool  $includeContent  Si true, añade productos + categorías + blog +
+     *                                galerías + testimonios + colaboradores (con imágenes).
+     *                                Si false (default), exporta sólo configuración.
+     */
+    public function export(Tenant $tenant, bool $includeContent = false): array
     {
         $payload = [
             '$schema'         => 'tenant-export/v1',
@@ -49,7 +57,12 @@ class TenantExportService
             'exported_at'     => now()->toIso8601String(),
             'exported_from'   => rtrim((string) config('app.url'), '/'),
             'options'         => [
-                'include_products' => $includeProducts,
+                // Mantengo el nombre `include_products` por compat con exports
+                // ya generados. Semánticamente ahora cubre "todo el contenido
+                // con imágenes" (no sólo productos) — el importer no usa esta
+                // flag, los arrays ausentes ya se ignoran por sí solos.
+                'include_products' => $includeContent,
+                'include_content'  => $includeContent,
             ],
             'tenant'             => $this->serializeTenant($tenant),
             'lead_types'         => $this->serializeAssignedTypes($tenant->leadTypes()->get()),
@@ -59,17 +72,14 @@ class TenantExportService
             'locations'          => $this->serializeLocations($tenant),
         ];
 
-        if ($includeProducts) {
+        if ($includeContent) {
             $payload['product_categories'] = $this->serializeCategories($tenant);
             $payload['products']           = $this->serializeProducts($tenant);
+            $payload['blog_posts']         = $this->serializeBlogPosts($tenant);
+            $payload['testimonials']       = $this->serializeTestimonials($tenant);
+            $payload['galleries']          = $this->serializeGalleries($tenant);
+            $payload['collaborators']      = $this->serializeCollaborators($tenant);
         }
-
-        // Secciones de contenido portal (extensión v1.1, campos opcionales:
-        // los exports anteriores que no los traen siguen siendo válidos).
-        $payload['blog_posts']    = $this->serializeBlogPosts($tenant);
-        $payload['testimonials']  = $this->serializeTestimonials($tenant);
-        $payload['galleries']     = $this->serializeGalleries($tenant);
-        $payload['collaborators'] = $this->serializeCollaborators($tenant);
 
         return $payload;
     }
